@@ -42,7 +42,7 @@ func TestBatOpenVINOEmbeddingRegressionParity(t *testing.T) {
 	conftest.SetTestSettings(settings)
 	t.Cleanup(func() { conftest.SetTestSettings(nil) })
 	cfg := BatModelConfig{
-		EmbeddingModelPath: filepath.Join(dir, "embedding.onnx"), EmbeddingLabels: []string{"placeholder"},
+		EmbeddingModelPath:  filepath.Join(dir, "embedding.onnx"),
 		ClassifierModelPath: filepath.Join(dir, "bavaria.onnx"), ClassifierLabelPath: filepath.Join(dir, "bavaria-labels.txt"),
 		ONNXRuntimePath: os.Getenv("ONNX_RUNTIME_PATH"), Threads: 1,
 		Backend: conf.BackendPrefOpenVINO, OpenVINOPath: os.Getenv("OV_TEST_LIB"), OpenVINODevice: conf.OVDeviceCPU,

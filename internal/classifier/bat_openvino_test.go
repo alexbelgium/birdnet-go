@@ -60,11 +60,11 @@ func testBatORTFallback(t *testing.T, modelEnv string, samples int, load func(*t
 	if dir == "" {
 		t.Skipf("set %s to verify ORT fallback", modelEnv)
 	}
-	for _, backend := range []string{conf.BackendPrefONNX, conf.BackendPrefOpenVINO} {
+	for _, backend := range []string{conf.BackendPrefONNX, conf.BackendPrefAuto} {
 		t.Run(backend, func(t *testing.T) {
 			// A missing library must be tried before any successful global OV load.
 			loaded := inference.OpenVINORuntimeSnapshot().LibraryLoaded
-			if backend == conf.BackendPrefOpenVINO && loaded {
+			if backend == conf.BackendPrefAuto && loaded {
 				t.Skip("OpenVINO library already loaded; run alone to exercise a missing library")
 			}
 			model := load(t, dir, backend, filepath.Join(t.TempDir(), "missing-openvino.so"))

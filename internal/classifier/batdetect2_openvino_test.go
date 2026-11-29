@@ -18,7 +18,7 @@ func TestBatDetect2ORTFallbackFunctional(t *testing.T) {
 			ModelPath:       filepath.Join(dir, "batdetect2-uk-same.onnx"),
 			LabelPath:       filepath.Join(dir, "labels.json"),
 			ONNXRuntimePath: os.Getenv("ONNX_RUNTIME_PATH"), Threads: 1,
-			Backend: backend, OpenVINODevice: conf.OVDeviceCPU,
+			Backend: backend, OpenVINODevice: conf.OVDeviceAuto,
 			OpenVINOPath: library,
 		}
 		model, err := NewBatDetect2(&cfg)
@@ -29,15 +29,29 @@ func TestBatDetect2ORTFallbackFunctional(t *testing.T) {
 	})
 }
 
-func TestTryBatDetect2OpenVINOFailureFallsBack(t *testing.T) {
+func TestTryBatDetect2OpenVINOFailure(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing")
-	for _, preference := range []string{conf.BackendPrefONNX, conf.BackendPrefOpenVINO} {
-		t.Run(preference, func(t *testing.T) {
-			classifier, device, precision, ok := tryBatDetect2OpenVINO(&BatDetect2ModelConfig{
-				Backend: preference, OpenVINODevice: conf.OVDeviceCPU,
+	for _, tc := range []struct {
+		name, backend, device string
+		refused               bool
+	}{
+		{"onnx", conf.BackendPrefONNX, conf.OVDeviceCPU, false},
+		{"auto", conf.BackendPrefAuto, conf.OVDeviceAuto, false},
+		{"openvino", conf.BackendPrefOpenVINO, conf.OVDeviceAuto, true},
+		{"auto with explicit device", conf.BackendPrefAuto, conf.OVDeviceCPU, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			classifier, device, precision, err := tryBatDetect2OpenVINO(&BatDetect2ModelConfig{
+				Backend: tc.backend, OpenVINODevice: tc.device,
 				OpenVINOPath: missing, ModelPath: missing,
 			}, len(batDetect2CodeLabels))
-			assert.False(t, ok)
+			if tc.refused {
+				var refusal *OpenVINORefusalError
+				require.ErrorAs(t, err, &refusal)
+				assert.Equal(t, RegistryIDBatDetect2, refusal.ModelID)
+			} else {
+				require.NoError(t, err)
+			}
 			assert.Nil(t, classifier)
 			assert.Empty(t, device)
 			assert.Empty(t, precision)
