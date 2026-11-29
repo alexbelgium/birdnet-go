@@ -556,7 +556,18 @@
       },
       "openvinoGpu": {
         "stoppedTitle": "GPU OpenVINO non funzionante",
-        "stoppedMessage": "La GPU OpenVINO ha smesso di funzionare, quindi BirdNET-Go ha smesso di usarla fino al prossimo riavvio. I modelli impostati per girare sulla GPU non rilevano nulla fino ad allora. Riavvia BirdNET-Go per usare di nuovo la GPU, oppure imposta il dispositivo OpenVINO su CPU in Impostazioni > Analisi > Inferenza."
+        "stoppedMessage": "La GPU OpenVINO ha smesso di funzionare, quindi BirdNET-Go ha smesso di usarla fino al prossimo riavvio. I modelli impostati per girare sulla GPU non rilevano nulla fino ad allora. Riavvia BirdNET-Go per usare di nuovo la GPU, oppure imposta il dispositivo OpenVINO su CPU in Impostazioni > Analisi > Inferenza.",
+        "movedTitle": "GPU OpenVINO non funzionante, modelli spostati sulla CPU",
+        "movedMessage": "La GPU OpenVINO ha smesso di funzionare, quindi BirdNET-Go ha smesso di usarla fino al prossimo riavvio e ha spostato sulla CPU i modelli che giravano su di essa. Il rilevamento continua. Riavvia BirdNET-Go per usare di nuovo la GPU.",
+        "movedPartialMessage": "La GPU OpenVINO ha smesso di funzionare, quindi BirdNET-Go ha smesso di usarla fino al prossimo riavvio. Questi modelli non si sono potuti spostare sulla CPU e non rilevano nulla fino ad allora: {models}. Gli altri modelli che giravano sulla GPU ora girano sulla CPU. Riavvia BirdNET-Go per usare di nuovo la GPU."
+      },
+      "openvinoRefused": {
+        "title": "{count, plural, one {# modello non è caricato} other {# modelli non sono caricati}}",
+        "notBuiltMessage": "Questi modelli sono impostati per girare su OpenVINO, ma questa versione di BirdNET-Go non ha il supporto OpenVINO, quindi non sono caricati: {models}. Imposta il backend di inferenza e il dispositivo OpenVINO su Automatico in Impostazioni > Analisi > Inferenza.",
+        "deviceMissingMessage": "Questi modelli sono impostati per girare sul dispositivo OpenVINO {device}, che non può essere usato su questo sistema, quindi non sono caricati: {models}. Scegli un altro dispositivo OpenVINO, oppure imposta il backend e il dispositivo OpenVINO su Automatico, in Impostazioni > Analisi > Inferenza.",
+        "noDeviceMessage": "Il backend di inferenza è impostato su OpenVINO, ma questo sistema non ha alcun dispositivo OpenVINO in grado di eseguire questi modelli, quindi non sono caricati: {models}. Imposta il backend su Automatico o ONNX Runtime in Impostazioni > Analisi > Inferenza.",
+        "modelUnsupportedMessage": "Questi modelli sono impostati per girare su OpenVINO, ma i loro file del modello non possono essere eseguiti su OpenVINO, quindi non sono caricati: {models}. Installa la loro variante OpenVINO dalla galleria modelli in Impostazioni > Analisi > Modelli, oppure imposta il backend e il dispositivo OpenVINO su Automatico in Impostazioni > Analisi > Inferenza.",
+        "loadFailedMessage": "OpenVINO non ha potuto caricare questi modelli su {device}, quindi non sono caricati: {models}. Il registro dell'applicazione indica l'errore di OpenVINO. Scegli un altro dispositivo OpenVINO, oppure imposta il backend e il dispositivo OpenVINO su Automatico, in Impostazioni > Analisi > Inferenza."
       }
     },
     "loading": "Caricamento notifiche..."
@@ -6213,9 +6224,9 @@
       },
       "device": {
         "label": "Dispositivo OpenVINO",
-        "helpText": "Usato per i modelli eseguiti su OpenVINO.",
-        "helpTextMultipleGpus": "Usato per i modelli eseguiti su OpenVINO. Questo dispositivo ha più di una GPU: scegli quella su cui eseguire i modelli.",
-        "notDetectedHint": "La GPU selezionata non è stata rilevata. I modelli vengono eseguiti su ONNX Runtime finché non si sceglie un altro dispositivo.",
+        "helpText": "Usato per i modelli eseguiti su OpenVINO. Con un dispositivo diverso da Automatico, un modello che non può girare su di esso non viene caricato.",
+        "helpTextMultipleGpus": "Usato per i modelli eseguiti su OpenVINO. Questo dispositivo ha più di una GPU: scegli quella su cui eseguire i modelli. Con un dispositivo diverso da Automatico, un modello che non può girare su di esso non viene caricato.",
+        "notDetectedHint": "La GPU selezionata non è stata rilevata. I modelli impostati su OpenVINO non vengono caricati finché non si sceglie un altro dispositivo.",
         "options": {
           "auto": "Automatico",
           "cpu": "CPU",
@@ -6234,6 +6245,7 @@
       "backendsLoading": "Verifica dei runtime supportati da questo dispositivo.",
       "backendsUnavailable": "Impossibile leggere quali runtime supporta questo dispositivo. Il backend e il dispositivo possono essere modificati al termine del caricamento.",
       "gpuFailed": "La GPU OpenVINO ha avuto un guasto in questa esecuzione, quindi BirdNET-Go ha smesso di usarla fino al prossimo riavvio. Imposta il dispositivo OpenVINO su CPU qui sotto, oppure riavvia BirdNET-Go per riprovare la GPU.",
+      "gpuFailedMoved": "La GPU OpenVINO ha smesso di funzionare in questa esecuzione, quindi BirdNET-Go ha smesso di usarla fino al prossimo riavvio. I modelli che giravano su di essa vengono spostati sulla CPU, e una notifica indica ogni modello che non è stato possibile spostare. Riavvia BirdNET-Go per usare di nuovo la GPU.",
       "running": {
         "title": "In esecuzione",
         "description": "Il runtime e la precisione con cui viene eseguito ciascun classificatore abilitato.",
