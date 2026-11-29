@@ -97,7 +97,11 @@ func NewBatDetect2(cfg *BatDetect2ModelConfig) (*BatDetect2, error) {
 	info.NumSpecies = len(labels)
 	base := &batORTBase{labels: labels, info: info, modelPath: cfg.ModelPath}
 	model := &BatDetect2{batORTBase: base, dsp: dsp, tile: make([]float32, batDetect2ImageHeight*batDetect2TileWidth), fullDetection: make([]float32, len(dsp.image)), fullClasses: make([]float32, len(labels)*len(dsp.image)), centrality: make([]int, len(dsp.x0))}
-	if classifier, device, precision, ok := tryBatDetect2OpenVINO(cfg, len(labels)); ok {
+	classifier, device, precision, err := tryBatDetect2OpenVINO(cfg, len(labels))
+	if err != nil {
+		return nil, err
+	}
+	if classifier != nil {
 		base.info.Backend = BackendOpenVINO
 		model.ovClassifier, model.device, model.precision = classifier, device, precision
 		return model, nil

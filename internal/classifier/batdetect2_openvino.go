@@ -13,14 +13,16 @@ const (
 	batDetect2ClassOutputIndex     = 1
 )
 
-func tryBatDetect2OpenVINO(cfg *BatDetect2ModelConfig, species int) (classifier inference.MultiOutputClassifier, device, precision string, ok bool) {
-	plan, ok := prepareBatOpenVINO(cfg.Backend, cfg.OpenVINODevice, RegistryIDBatDetect2, cfg.OpenVINOPath, batDetect2DetectionOutputIndex)
+// tryBatDetect2OpenVINO returns a nil classifier and nil error when the caller should
+// load ORT (auto selection), or an *OpenVINORefusalError for an explicit selection.
+func tryBatDetect2OpenVINO(cfg *BatDetect2ModelConfig, species int) (classifier inference.MultiOutputClassifier, device, precision string, err error) {
+	plan, ok, err := prepareBatOpenVINO(cfg.Backend, cfg.OpenVINODevice, RegistryIDBatDetect2, cfg.OpenVINOPath, batDetect2DetectionOutputIndex)
 	if !ok {
-		return nil, "", "", false
+		return nil, "", "", err
 	}
 	start := time.Now()
 	const plane = batDetect2ImageHeight * batDetect2TileWidth
-	classifier, err := inference.NewOpenVINOMultiOutputClassifier(cfg.ModelPath, &inference.OpenVINOMultiOutputOptions{
+	classifier, err = inference.NewOpenVINOMultiOutputClassifier(cfg.ModelPath, &inference.OpenVINOMultiOutputOptions{
 		Threads: cfg.Threads, Device: plan.device, PrecisionHint: plan.precision,
 		OutputIndices: []int{batDetect2DetectionOutputIndex, batDetect2ClassOutputIndex},
 		OutputSizes:   []int{plane, species * plane},
@@ -34,15 +36,13 @@ func tryBatDetect2OpenVINO(cfg *BatDetect2ModelConfig, species int) (classifier 
 		}
 	}
 	if err != nil {
-		GetLogger().Warn("BatDetect2 OpenVINO classifier init failed; using ONNX Runtime",
-			logger.String("device", plan.device), logger.Error(err))
-		return nil, "", "", false
+		return nil, "", "", openVINOStepFailed(RegistryIDBatDetect2, cfg.Backend, cfg.OpenVINODevice, plan.device, ovReasonLoadFailed, err)
 	}
 	GetLogger().Info("BatDetect2 model using OpenVINO backend",
 		logger.String("device", plan.device),
 		logger.String("precision", openVINOPrecisionLabel(plan.precision)),
 		logger.String("init_time", time.Since(start).String()))
-	return classifier, plan.device, plan.precision, true
+	return classifier, plan.device, plan.precision, nil
 }
 
 // RuntimeInfo reports the active backend, device, and compute precision.
