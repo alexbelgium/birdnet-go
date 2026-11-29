@@ -2376,6 +2376,7 @@ Available template fields:
 | `{{index .Metadata "bg_detection_id"}}`       | Database detection ID                 |
 | `{{index .Metadata "bg_detection_url"}}`      | Full URL to detection in web UI       |
 | `{{index .Metadata "bg_location"}}`           | Formatted coordinates                 |
+| `{{index .Metadata "bg_model_name"}}`         | Model that made the detection         |
 | `{{index .Metadata "bg_latitude"}}`           | GPS latitude                          |
 | `{{index .Metadata "bg_longitude"}}`          | GPS longitude                         |
 

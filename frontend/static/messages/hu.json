@@ -2893,7 +2893,8 @@
           "detectionUrl": "Teljes URL az észleléshez a felületen",
           "imageUrl": "Link a faj képéhez",
           "daysSinceFirstSeen": "Napok száma az első észlelés óta",
-          "daysSinceLastSeen": "Az utolsó észlelés óta eltelt napok száma"
+          "daysSinceLastSeen": "Az utolsó észlelés óta eltelt napok száma",
+          "modelName": "Az észlelést készítő modell neve"
         }
       },
       "testNotification": {

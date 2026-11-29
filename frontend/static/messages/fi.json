@@ -2893,7 +2893,8 @@
           "detectionUrl": "Täydellinen URL havaintoon",
           "imageUrl": "Linkki lajikuvaan",
           "daysSinceFirstSeen": "Päivien lukumäärä ensimmäisestä havainnosta",
-          "daysSinceLastSeen": "Päivien määrä viimeisestä havainnosta"
+          "daysSinceLastSeen": "Päivien määrä viimeisestä havainnosta",
+          "modelName": "Havainnon tehneen mallin nimi"
         }
       },
       "testNotification": {

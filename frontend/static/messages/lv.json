@@ -2893,7 +2893,8 @@
           "detectionUrl": "Pilns URL uz noteikšanu saskarnē",
           "imageUrl": "Saite uz sugas attēlu",
           "daysSinceFirstSeen": "Dienu skaits kopš pirmās noteikšanas",
-          "daysSinceLastSeen": "Dienu skaits kopš pēdējās noteikšanas"
+          "daysSinceLastSeen": "Dienu skaits kopš pēdējās noteikšanas",
+          "modelName": "Modeļa nosaukums, kas veica noteikšanu"
         }
       },
       "testNotification": {

@@ -2893,7 +2893,8 @@
           "detectionUrl": "Volledige URL naar detectie",
           "imageUrl": "Link naar soortafbeelding",
           "daysSinceFirstSeen": "Aantal dagen sinds eerste detectie",
-          "daysSinceLastSeen": "Aantal dagen sinds de laatste detectie"
+          "daysSinceLastSeen": "Aantal dagen sinds de laatste detectie",
+          "modelName": "Naam van het model dat de detectie heeft gedaan"
         }
       },
       "testNotification": {

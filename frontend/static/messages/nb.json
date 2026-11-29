@@ -2893,7 +2893,8 @@
           "detectionUrl": "Full URL til registrering i grensesnittet",
           "imageUrl": "Lenke til artsbilde",
           "daysSinceFirstSeen": "Antall dager siden første registrering",
-          "daysSinceLastSeen": "Antall dager siden siste observasjon"
+          "daysSinceLastSeen": "Antall dager siden siste observasjon",
+          "modelName": "Navnet på modellen som gjorde deteksjonen"
         }
       },
       "testNotification": {

@@ -2893,7 +2893,8 @@
           "detectionUrl": "Fullständig URL till detektion i gränssnittet",
           "imageUrl": "Länk till artbild",
           "daysSinceFirstSeen": "Antal dagar sedan första detektionen",
-          "daysSinceLastSeen": "Antal dagar sedan senaste detekteringen"
+          "daysSinceLastSeen": "Antal dagar sedan senaste detekteringen",
+          "modelName": "Namnet på modellen som gjorde detekteringen"
         }
       },
       "testNotification": {

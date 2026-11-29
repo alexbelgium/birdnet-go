@@ -2893,7 +2893,8 @@
           "detectionUrl": "Full URL to detection in UI",
           "imageUrl": "Link to species image",
           "daysSinceFirstSeen": "Number of days since first detected",
-          "daysSinceLastSeen": "Number of days since last detected"
+          "daysSinceLastSeen": "Number of days since last detected",
+          "modelName": "Name of the model that made the detection"
         }
       },
       "testNotification": {

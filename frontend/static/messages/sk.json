@@ -2893,7 +2893,8 @@
           "detectionUrl": "Úplná URL adresa detekcie",
           "imageUrl": "Odkaz na obrázok druhu",
           "daysSinceFirstSeen": "Počet dní od prvej detekcie",
-          "daysSinceLastSeen": "Počet dní od poslednej detekcie"
+          "daysSinceLastSeen": "Počet dní od poslednej detekcie",
+          "modelName": "Názov modelu, ktorý vytvoril detekciu"
         }
       },
       "testNotification": {
