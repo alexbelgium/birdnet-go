@@ -701,6 +701,11 @@ func (s *Settings) MigrateModelIDAliases() bool {
 		}
 	}
 
+	if normalized, did := normalizeModelIDList(s.Realtime.FirstDailyConsensus.TrustedModels); did {
+		s.Realtime.FirstDailyConsensus.TrustedModels = normalized
+		changed = true
+	}
+
 	for i := range s.Realtime.ModelConsensus.Rules {
 		rule := &s.Realtime.ModelConsensus.Rules[i]
 		if normalized, did := normalizeModelIDList(rule.Models); did {

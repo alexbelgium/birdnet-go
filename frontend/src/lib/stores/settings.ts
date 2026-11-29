@@ -447,6 +447,7 @@ export interface FirstDailyConsensusSettings {
   whitelist: string[];
   batEnabled?: boolean;
   batWhitelist?: string[];
+  trustedModels?: string[];
 }
 
 export interface EBirdSettings {
@@ -1138,6 +1139,7 @@ function createEmptySettings(): SettingsFormData & { security: SecuritySettings 
         whitelist: [],
         batEnabled: false,
         batWhitelist: [],
+        trustedModels: [],
       },
       extendedCapture: {
         enabled: false,

@@ -1135,6 +1135,13 @@
           },
           "type": "array",
           "description": "bat species exempt from the first-daily consensus rule, by common or scientific name"
+        },
+        "trustedmodels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "models whose detections need no second model (config IDs as in models.enabled); empty applies the rule to every model"
         }
       },
       "additionalProperties": false,
@@ -2110,13 +2117,13 @@
           "$ref": "#/$defs/DaylightFilterSettings",
           "description": "Daylight filter settings"
         },
-        "firstdailyconsensus": {
-          "$ref": "#/$defs/FirstDailyConsensusSettings",
-          "description": "Require a second model to confirm each species' first detection of the day"
-        },
         "modelconsensus": {
           "$ref": "#/$defs/ModelConsensusSettings",
           "description": "Model consensus false positive filter settings"
+        },
+        "firstdailyconsensus": {
+          "$ref": "#/$defs/FirstDailyConsensusSettings",
+          "description": "Require a second model to confirm each species' first detection of the day"
         },
         "rtsp": {
           "$ref": "#/$defs/RTSPSettings",

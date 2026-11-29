@@ -16,7 +16,8 @@
 // inference, persistence, settings or the API.
 //
 // Every exception and uncertainty fails open (the detection is accepted as it
-// is today): a whitelisted species, unknown taxonomy, unreadable model metadata,
+// is today): a whitelisted species, a trusted
+// model, unknown taxonomy, unreadable model metadata,
 // a datastore error, or a species the active models do not all share.
 //
 // The checks run cheapest-first because the gate is evaluated while
@@ -426,7 +427,8 @@ func (p *Processor) noteAcceptedDetection(item *PendingDetection) {
 // bird-capable otherwise) whose best score for this species reached that
 // model's normal (non-dynamic) threshold. The dynamically adjusted threshold is
 // deliberately not used: a model that only cleared a lowered bar is not
-// independent confirmation.
+// independent confirmation. A trusted model that reached it needs no second
+// model, so it alone counts as the full quorum.
 //
 // The family filter is still needed even though ModelContributions should
 // never mix taxa in practice (a bat model's labels and a bird-capable model's
@@ -449,11 +451,23 @@ func (p *Processor) countConfirmingModels(settings *conf.Settings, item *Pending
 		if normal <= 0 {
 			normal = modelGlobalConfidenceThreshold(settings, modelID)
 		}
-		if float32(contrib.MaxConfidence) >= normal {
-			count++
+		if float32(contrib.MaxConfidence) < normal {
+			continue
 		}
+		if isTrustedModel(modelID, settings.Realtime.FirstDailyConsensus.TrustedModels) {
+			return firstDailyMinModels
+		}
+		count++
 	}
 	return count
+}
+
+// isTrustedModel reports whether modelID is listed, by config alias, in trusted.
+func isTrustedModel(modelID string, trusted []string) bool {
+	return slices.ContainsFunc(trusted, func(alias string) bool {
+		id, ok := classifier.ResolveConfigModelID(alias)
+		return ok && id == modelID
+	})
 }
 
 // dynamicThresholdLowered reports whether dynamic thresholding is currently

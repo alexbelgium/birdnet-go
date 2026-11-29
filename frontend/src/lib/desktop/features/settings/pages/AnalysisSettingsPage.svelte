@@ -528,6 +528,7 @@
     whitelist: $realtimeSettings?.firstDailyConsensus?.whitelist ?? [],
     batEnabled: $realtimeSettings?.firstDailyConsensus?.batEnabled ?? false,
     batWhitelist: $realtimeSettings?.firstDailyConsensus?.batWhitelist ?? [],
+    trustedModels: $realtimeSettings?.firstDailyConsensus?.trustedModels ?? [],
   });
   let bat = $derived(
     $batSettings ?? {
@@ -603,6 +604,7 @@
         store.originalData.realtime?.firstDailyConsensus?.whitelist ?? [],
       batEnabled: store.originalData.realtime?.firstDailyConsensus?.batEnabled ?? false,
       batWhitelist: store.originalData.realtime?.firstDailyConsensus?.batWhitelist ?? [],
+      trustedModels: store.originalData.realtime?.firstDailyConsensus?.trustedModels ?? [],
     },
     current: {
       edited: fpFilterEdited,
@@ -610,6 +612,7 @@
       firstDailyConsensusWhitelist: firstDailyConsensus.whitelist,
       batEnabled: firstDailyConsensus.batEnabled,
       batWhitelist: firstDailyConsensus.batWhitelist,
+      trustedModels: firstDailyConsensus.trustedModels,
     },
   });
   const speciesNamesChange: ChangePair = $derived({
@@ -1042,6 +1045,16 @@
   function updateFirstDailyConsensusBatWhitelist(batWhitelist: string[]) {
     settingsActions.updateSection('realtime', {
       firstDailyConsensus: { ...firstDailyConsensus, batWhitelist },
+    });
+  }
+
+  function toggleFirstDailyTrustedModel(id: string, trusted: boolean) {
+    const others = firstDailyConsensus.trustedModels.filter(m => m.toLowerCase() !== id);
+    settingsActions.updateSection('realtime', {
+      firstDailyConsensus: {
+        ...firstDailyConsensus,
+        trustedModels: trusted ? [...others, id] : others,
+      },
     });
   }
 
@@ -3017,6 +3030,23 @@
           </SettingsNote>
         {/if}
       </div>
+      {#if firstDailyConsensus.enabled || firstDailyConsensus.batEnabled}
+        <fieldset class="mt-6">
+          <legend class="text-sm">Models trusted without a second model</legend>
+          {#each getAvailableModels() as model (model.id)}
+            <Checkbox
+              checked={firstDailyConsensus.trustedModels.some(m => m.toLowerCase() === model.id)}
+              label={model.name}
+              disabled={store.isLoading || store.isSaving}
+              onchange={trusted => toggleFirstDailyTrustedModel(model.id, trusted)}
+            />
+          {/each}
+          <SettingsNote>
+            A first detection by a checked model needs no second model. Leave all unchecked to apply
+            the rule to every model.
+          </SettingsNote>
+        </fieldset>
+      {/if}
     </SettingsSection>
 
     <!-- Range filter -->

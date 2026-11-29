@@ -156,6 +156,7 @@ func TestFirstDailyConsensusDisabledByDefault(t *testing.T) {
 	for _, key := range []string{
 		"realtime.firstdailyconsensus.whitelist",
 		"realtime.firstdailyconsensus.batwhitelist",
+		"realtime.firstdailyconsensus.trustedmodels",
 	} {
 		require.Empty(t, viper.GetStringSlice(key), key)
 	}

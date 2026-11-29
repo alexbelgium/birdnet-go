@@ -246,6 +246,44 @@ func TestCountConfirmingModels_ActionOnlyConfigUsesGlobalThreshold(t *testing.T)
 	assert.Equal(t, 1, (&Processor{}).countConfirmingModels(settings, item, false))
 }
 
+func TestShouldDiscardFirstDailyDetection_TrustedModels(t *testing.T) {
+	t.Parallel()
+
+	const plusV3 = classifier.RegistryIDBirdNETPlusV3
+
+	tests := []struct {
+		name        string
+		trusted     []string
+		confidences map[string]float64
+		wantDiscard bool
+	}{
+		{name: "empty list applies the rule to every model", confidences: map[string]float64{plusV3: 0.8}, wantDiscard: true},
+		{name: "trusted model alone is accepted", trusted: []string{conf.ModelIDBirdNETPlusV3}, confidences: map[string]float64{plusV3: 0.8}},
+		{name: "catalog spelling is accepted", trusted: []string{conf.ModelIDBirdNETPlusV3Catalog}, confidences: map[string]float64{plusV3: 0.8}},
+		{name: "trusted model below its normal threshold", trusted: []string{conf.ModelIDBirdNETPlusV3}, confidences: map[string]float64{birdNETModel: 0.8, plusV3: 0.3}, wantDiscard: true},
+		{name: "trusted model confirms when the other model misses its threshold", trusted: []string{conf.ModelIDBirdNETPlusV3}, confidences: map[string]float64{birdNETModel: 0.3, plusV3: 0.8}},
+		{name: "other models still need confirmation", trusted: []string{conf.ModelIDBirdNETPlusV3}, confidences: map[string]float64{birdNETModel: 0.8}, wantDiscard: true},
+		{name: "BirdNET v3.0 is a separate model", trusted: []string{conf.ModelIDBirdNETPlusV3}, confidences: map[string]float64{classifier.RegistryIDBirdNETV3: 0.8}, wantDiscard: true},
+		{name: "unknown alias trusts nothing", trusted: []string{"no_such_model"}, confidences: map[string]float64{plusV3: 0.8}, wantDiscard: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			p := &Processor{}
+			markSpeciesShared(p, true)
+			markMemo(p, false)
+			settings := newConsensusSettings()
+			settings.Realtime.FirstDailyConsensus.TrustedModels = tt.trusted
+
+			discard, _ := p.shouldDiscardFirstDailyDetection(newConsensusDetection(plusV3, "", tt.confidences), settings)
+
+			assert.Equal(t, tt.wantDiscard, discard)
+		})
+	}
+}
+
 func TestShouldDiscardFirstDailyDetection_Whitelist(t *testing.T) {
 	t.Parallel()
 

@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vite
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/svelte';
 import { get, type Writable } from 'svelte/store';
 import type { RealtimeSettings } from '$lib/stores/settings';
-import { CHANNEL_STABLE } from '$lib/utils/variantSelection';
 import { tick } from 'svelte';
 import type { CatalogEntry, ModelRegionsResponse } from '$lib/types/models';
 import { catalogEntry as birdEntry, downloadProgress } from '../../../../../test/fixtures/catalog';
@@ -1141,6 +1140,11 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
     }));
   });
 
+  async function renderFiltersTab(): Promise<void> {
+    render(AnalysisSettingsPage);
+    await fireEvent.click(screen.getByRole('tab', { name: /analysis\.tabs\.filters/ }));
+  }
+
   it('renders the saved whitelist and preserves bat settings when adding birds', async () => {
     (realtimeSettings as Writable<Record<string, unknown>>).set({
       firstDailyConsensus: {
@@ -1150,7 +1154,7 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
         batWhitelist: ['Common Pipistrelle'],
       },
     });
-    render(AnalysisSettingsPage);
+    await renderFiltersTab();
 
     expect(await screen.findByText('Great Tit')).toBeInTheDocument();
     const input = screen.getByLabelText('Add an exempt bird species');
@@ -1168,15 +1172,16 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
         whitelist: ['Great Tit', 'Parus major'],
         batEnabled: true,
         batWhitelist: ['Common Pipistrelle'],
+        trustedModels: [],
       },
     });
   });
 
-  it('disables the whitelist editor while the rule is off and explains why', () => {
+  it('disables the whitelist editor while the rule is off and explains why', async () => {
     (realtimeSettings as Writable<Record<string, unknown>>).set({
       firstDailyConsensus: { enabled: false, whitelist: [] },
     });
-    render(AnalysisSettingsPage);
+    await renderFiltersTab();
 
     const input = screen.getByLabelText('Add an exempt bird species');
     expect(input).toBeDisabled();
@@ -1193,7 +1198,7 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
         batWhitelist: ['Common Pipistrelle'],
       },
     });
-    render(AnalysisSettingsPage);
+    await renderFiltersTab();
 
     expect(await screen.findByText('Common Pipistrelle')).toBeInTheDocument();
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/v2/range/species/list'));
@@ -1213,6 +1218,7 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
         whitelist: ['Great Tit'],
         batEnabled: true,
         batWhitelist: ['Common Pipistrelle', 'Pipistrellus pygmaeus'],
+        trustedModels: [],
       },
     });
   });
@@ -1225,11 +1231,12 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
         whitelist: ['Great Tit'],
         batEnabled: true,
         batWhitelist: ['Common Pipistrelle'],
+        trustedModels: [],
       };
       (realtimeSettings as Writable<Record<string, unknown>>).set({
         firstDailyConsensus: consensus,
       });
-      render(AnalysisSettingsPage);
+      await renderFiltersTab();
       await fireEvent.click(
         screen.getByRole('checkbox', {
           name: `Require two models for a ${family} species' first detection of the day`,
@@ -1244,8 +1251,42 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
     }
   );
 
+  it('checks trusted models case-insensitively and removes one on uncheck', async () => {
+    vi.mocked(getAvailableModels).mockReturnValue([
+      { id: 'birdnet', name: 'Model A', category: 'bird' },
+      { id: 'birdnet_plus_v3.0', name: 'Model B', category: 'bird' },
+    ]);
+    try {
+      (realtimeSettings as Writable<Record<string, unknown>>).set({
+        firstDailyConsensus: {
+          enabled: true,
+          whitelist: [],
+          trustedModels: ['BirdNET_Plus_V3.0'],
+        },
+      });
+      await renderFiltersTab();
+      const group = screen.getByRole('group', { name: 'Models trusted without a second model' });
+      expect(within(group).getByRole('checkbox', { name: 'Model A' })).not.toBeChecked();
+      const trusted = within(group).getByRole('checkbox', { name: 'Model B' });
+      expect(trusted).toBeChecked();
+
+      await fireEvent.click(trusted);
+      expect(settingsActions.updateSection).toHaveBeenLastCalledWith('realtime', {
+        firstDailyConsensus: expect.objectContaining({ enabled: true, trustedModels: [] }),
+      });
+      await fireEvent.click(within(group).getByRole('checkbox', { name: 'Model A' }));
+      expect(settingsActions.updateSection).toHaveBeenLastCalledWith('realtime', {
+        firstDailyConsensus: expect.objectContaining({
+          trustedModels: ['BirdNET_Plus_V3.0', 'birdnet'],
+        }),
+      });
+    } finally {
+      vi.mocked(getAvailableModels).mockReturnValue([]);
+    }
+  });
+
   it('disables the bat editor independently and links its explanation', async () => {
-    render(AnalysisSettingsPage);
+    await renderFiltersTab();
     await waitFor(() => expect(screen.getByLabelText('Add an exempt bird species')).toBeEnabled());
     const input = screen.getByLabelText('Add an exempt bat species');
     expect(input).toBeDisabled();
@@ -1261,7 +1302,7 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
       if (speciesCalls === 1) throw new Error('temporary failure');
       return { species: [] };
     });
-    render(AnalysisSettingsPage);
+    await renderFiltersTab();
     await waitFor(() => expect(speciesCalls).toBe(1));
 
     (realtimeSettings as Writable<Record<string, unknown>>).set({
