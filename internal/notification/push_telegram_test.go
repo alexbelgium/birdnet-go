@@ -4,13 +4,16 @@ package notification
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -195,8 +198,71 @@ func TestBuildTelegramCaption(t *testing.T) {
 			Metadata: map[string]any{},
 		}
 		caption := buildTelegramCaption(n, "")
-		assert.LessOrEqual(t, len([]byte(caption)), telegramCaptionMaxBytes)
+		assert.Equal(t, telegramCaptionMaxChars, visibleCaptionLen(caption))
+		assert.True(t, strings.HasSuffix(caption, "B…"))
 	})
+
+	t.Run("long title is bounded and keeps the link", func(t *testing.T) {
+		t.Parallel()
+		caption := buildTelegramCaption(&Notification{
+			Title: strings.Repeat("A", 2000), Message: "x",
+			Metadata: map[string]any{"bg_detection_url": "https://example.com/1"},
+		}, "")
+		assert.LessOrEqual(t, visibleCaptionLen(caption), telegramCaptionMaxChars)
+		assert.True(t, strings.HasSuffix(caption, "…</b>\n<a href=\"https://example.com/1\">View detection</a>"))
+	})
+
+	t.Run("markup escapes and link target do not consume the limit", func(t *testing.T) {
+		t.Parallel()
+		body := strings.Repeat("鳥", 500) + strings.Repeat("&", 400)
+		caption := buildTelegramCaption(&Notification{
+			Title: "Bird", Message: body,
+			Metadata: map[string]any{"bg_detection_url": "https://example.com/" + strings.Repeat("p", 1500)},
+		}, "")
+		assert.Contains(t, html.UnescapeString(caption), body)
+	})
+
+	t.Run("truncation never splits an entity", func(t *testing.T) {
+		t.Parallel()
+		for prefix := range 12 {
+			caption := buildTelegramCaption(&Notification{
+				Title: "Bird", Message: strings.Repeat("x", prefix) + strings.Repeat("&<", 1000),
+			}, "")
+			assert.LessOrEqual(t, visibleCaptionLen(caption), telegramCaptionMaxChars)
+			assert.Regexp(t, `(&amp;|&lt;)…$`, caption)
+		}
+	})
+
+	t.Run("astral characters count once", func(t *testing.T) {
+		t.Parallel()
+		body := strings.Repeat("🐦", 1000)
+		caption := buildTelegramCaption(&Notification{Title: "Bird", Message: body}, "")
+		assert.Equal(t, "<b>Bird</b>\n"+body, caption)
+	})
+
+	t.Run("invalid UTF-8 is repaired", func(t *testing.T) {
+		t.Parallel()
+		for _, size := range []int{5, 1100} {
+			caption := buildTelegramCaption(&Notification{
+				Title: "Bi\xffrd", Message: "\xff" + strings.Repeat("x", size),
+				Metadata: map[string]any{"bg_detection_url": "https://example.com/\xff"},
+			}, "")
+			assert.True(t, utf8.ValidString(caption))
+		}
+	})
+
+	t.Run("empty title emits no bold wrapper", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "Detected", buildTelegramCaption(&Notification{Message: "Detected"}, ""))
+	})
+}
+
+var captionTagRe = regexp.MustCompile(`<[^>]*>`)
+
+// visibleCaptionLen measures a caption the way Telegram does: tags removed and
+// entities decoded, in characters.
+func visibleCaptionLen(caption string) int {
+	return utf8.RuneCountInString(html.UnescapeString(captionTagRe.ReplaceAllString(caption, "")))
 }
 
 func TestExtractPublicImageURL(t *testing.T) {
