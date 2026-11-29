@@ -280,6 +280,7 @@
     'imageUrl',
     'daysSinceFirstSeen',
     'daysSinceLastSeen',
+    'modelName',
   ] as const;
 
   const templateFieldNames: Record<(typeof templateFieldKeys)[number], string> = {
@@ -298,6 +299,7 @@
     imageUrl: 'ImageURL',
     daysSinceFirstSeen: 'DaysSinceFirstSeen',
     daysSinceLastSeen: 'DaysSinceLastSeen',
+    modelName: 'ModelName',
   };
 
   let templateFields = $derived(

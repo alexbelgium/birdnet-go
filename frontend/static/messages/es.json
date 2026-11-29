@@ -2893,7 +2893,8 @@
           "detectionUrl": "URL completa a la detección",
           "imageUrl": "Enlace a imagen de la especie",
           "daysSinceFirstSeen": "Número de días desde la primera detección",
-          "daysSinceLastSeen": "Número de días desde la última detección"
+          "daysSinceLastSeen": "Número de días desde la última detección",
+          "modelName": "Nombre del modelo que realizó la detección"
         }
       },
       "testNotification": {

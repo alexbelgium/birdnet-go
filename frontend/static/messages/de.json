@@ -2893,7 +2893,8 @@
           "detectionUrl": "Vollständige URL zur Erkennung",
           "imageUrl": "Link zum Artbild",
           "daysSinceFirstSeen": "Anzahl Tage seit der ersten Erkennung",
-          "daysSinceLastSeen": "Anzahl der Tage seit der letzten Erkennung"
+          "daysSinceLastSeen": "Anzahl der Tage seit der letzten Erkennung",
+          "modelName": "Name des Modells, das die Erkennung erzeugt hat"
         }
       },
       "testNotification": {

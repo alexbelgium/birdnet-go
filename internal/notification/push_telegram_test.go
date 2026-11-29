@@ -475,3 +475,29 @@ func TestTelegramResponse_JSON(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildTelegramCaption_TruncationBoundaries(t *testing.T) {
+	t.Parallel()
+
+	t.Run("never splits an HTML entity", func(t *testing.T) {
+		t.Parallel()
+		for pad := range len("&amp;") {
+			n := &Notification{Title: "t", Message: strings.Repeat("x", pad) + strings.Repeat("&", telegramCaptionMaxBytes)}
+			caption := buildTelegramCaption(n, "")
+			assert.LessOrEqual(t, len(caption), telegramCaptionMaxBytes)
+			assert.True(t, strings.HasSuffix(caption, "&amp;"+telegramEllipsis), "pad %d", pad)
+		}
+	})
+
+	t.Run("oversized title is capped and model line dropped", func(t *testing.T) {
+		t.Parallel()
+		n := &Notification{
+			Title:    strings.Repeat("&", telegramCaptionMaxBytes),
+			Metadata: map[string]any{"bg_model_name": "BirdNET 2.4"},
+		}
+		caption := buildTelegramCaption(n, "")
+		assert.LessOrEqual(t, len(caption), telegramCaptionMaxBytes)
+		assert.True(t, strings.HasSuffix(caption, "</b>"))
+		assert.NotContains(t, caption, "Model:")
+	})
+}
