@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tphakala/birdnet-go/internal/errors"
 	"github.com/tphakala/birdnet-go/internal/httpclient"
@@ -17,10 +18,10 @@ import (
 )
 
 const (
-	telegramAPIBase         = "https://api.telegram.org"
-	telegramCaptionMaxBytes = 1024
-	// telegramEllipsis marks truncated caption text.
-	telegramEllipsis = "…"
+	telegramAPIBase = "https://api.telegram.org"
+	// telegramCaptionMaxChars is the sendPhoto caption limit, after entity parsing.
+	telegramCaptionMaxChars = 1024
+	telegramLinkLabel       = "View detection"
 	// maxTelegramResponseBytes caps how much of a Telegram API response we read.
 	// A successful sendPhoto response is a full Message object (photo-size array,
 	// chat, caption_entities, …) that exceeds the 1 KB error-body cap; truncating
@@ -193,23 +194,33 @@ func extractPublicImageURL(n *Notification) string {
 // buildTelegramCaption builds an HTML-formatted photo caption from the notification.
 // imageURL, when non-empty, is stripped from the message text since the photo is
 // being sent directly — showing the URL as text would be redundant.
-// Only the variable body text is truncated; the title and link tags are always complete.
-// Capped at telegramCaptionMaxBytes to respect Telegram API limits.
+// The limit applies to the visible text only: Telegram counts characters after
+// entity parsing, so markup, escapes and the link target are free. Text is
+// truncated before escaping so an HTML entity is never split. The link is always
+// complete; the title, then the model line, then the body, get the remaining space.
 func buildTelegramCaption(n *Notification, imageURL string) string {
+	remaining := telegramCaptionMaxChars
+
 	var link string
 	if detURL, ok := n.Metadata["bg_detection_url"].(string); ok && detURL != "" {
-		link = "\n<a href=\"" + htmlEscape(detURL) + "\">View detection</a>"
+		link = "\n<a href=\"" + htmlEscape(strings.ToValidUTF8(detURL, "")) + "\">" + telegramLinkLabel + "</a>"
+		remaining -= 1 + utf8.RuneCountInString(telegramLinkLabel)
 	}
 
-	titleBudget := telegramCaptionMaxBytes - len("<b></b>") - len(link)
-	title := "<b>" + truncateEscapedHTML(n.Title, titleBudget) + "</b>"
+	title := truncateTelegramText(n.Title, remaining)
+	remaining -= utf8.RuneCountInString(title)
+	caption := "<b>" + htmlEscape(title) + "</b>"
+	if title == "" {
+		caption = ""
+	}
 
 	// The model line is dropped whole when it does not fit beside the title and link.
 	var modelLine string
 	if modelName, ok := n.Metadata["bg_model_name"].(string); ok && modelName != "" {
-		modelLine = "\nModel: " + htmlEscape(modelName)
-		if len(title)+len(modelLine)+len(link) > telegramCaptionMaxBytes {
-			modelLine = ""
+		line := "\nModel: " + strings.ToValidUTF8(modelName, "")
+		if size := utf8.RuneCountInString(line); size <= remaining {
+			modelLine = htmlEscape(line)
+			remaining -= size
 		}
 	}
 
@@ -217,37 +228,24 @@ func buildTelegramCaption(n *Notification, imageURL string) string {
 	if imageURL != "" {
 		msg = strings.TrimSpace(strings.ReplaceAll(msg, imageURL, ""))
 	}
-
-	// Budget for the message body: total limit minus the fixed parts and the
-	// "\n" separator.
-	body := truncateEscapedHTML(msg, telegramCaptionMaxBytes-len(title)-1-len(modelLine)-len(link))
-	if body != "" {
-		body = "\n" + body
+	// One character is reserved for the newline separating title and body.
+	if body := truncateTelegramText(msg, remaining-1); body != "" {
+		caption += "\n" + htmlEscape(body)
 	}
-	return title + body + modelLine + link
+	return strings.TrimPrefix(caption+modelLine+link, "\n")
 }
 
-// truncateEscapedHTML HTML-escapes s and limits the result to maxBytes. A cut
-// result ends in an ellipsis and never splits a rune or an HTML entity. It
-// returns an empty string when not even the ellipsis fits.
-func truncateEscapedHTML(s string, maxBytes int) string {
-	escaped := htmlEscape(s)
-	if len(escaped) <= maxBytes {
-		return escaped
+// truncateTelegramText shortens s to at most limit characters, ending in an ellipsis
+// when text was removed. Invalid UTF-8, which Telegram rejects, is replaced.
+func truncateTelegramText(s string, limit int) string {
+	runes := []rune(s)
+	if len(runes) <= limit {
+		return string(runes)
 	}
-	limit := maxBytes - len(telegramEllipsis)
-	if limit < 0 {
+	if limit <= 0 {
 		return ""
 	}
-	var out strings.Builder
-	for _, r := range s {
-		part := htmlEscape(string(r))
-		if out.Len()+len(part) > limit {
-			break
-		}
-		out.WriteString(part)
-	}
-	return out.String() + telegramEllipsis
+	return string(runes[:limit-1]) + "…"
 }
 
 // htmlEscape escapes the five HTML special characters required by Telegram HTML parse mode.
