@@ -444,9 +444,7 @@ export interface DaylightFilterSettings {
 
 export interface FirstDailyConsensusSettings {
   enabled: boolean;
-  whitelist: string[];
   batEnabled?: boolean;
-  batWhitelist?: string[];
   trustedModels?: string[];
 }
 
@@ -1136,9 +1134,7 @@ function createEmptySettings(): SettingsFormData & { security: SecuritySettings 
       },
       firstDailyConsensus: {
         enabled: false,
-        whitelist: [],
         batEnabled: false,
-        batWhitelist: [],
         trustedModels: [],
       },
       extendedCapture: {

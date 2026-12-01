@@ -153,13 +153,7 @@ func TestFirstDailyConsensusDisabledByDefault(t *testing.T) {
 	} {
 		require.False(t, viper.GetBool(key), key)
 	}
-	for _, key := range []string{
-		"realtime.firstdailyconsensus.whitelist",
-		"realtime.firstdailyconsensus.batwhitelist",
-		"realtime.firstdailyconsensus.trustedmodels",
-	} {
-		require.Empty(t, viper.GetStringSlice(key), key)
-	}
+	require.Empty(t, viper.GetStringSlice("realtime.firstdailyconsensus.trustedmodels"))
 }
 
 // TestAlternateMinConfidenceDefault pins the default of

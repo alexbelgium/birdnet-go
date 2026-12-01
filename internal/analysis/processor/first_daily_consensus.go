@@ -1,6 +1,6 @@
 // first_daily_consensus.go gates the first accepted detection of each bird or bat
 // species per calendar day behind confirmation from a second model of its family.
-// Bird and bat rules are independently opt-in, with separate whitelists.
+// Bird and bat rules are independently opt-in.
 //
 // A single model crossing its threshold once is the weakest evidence the
 // pipeline produces, and it is exactly the evidence that creates a "new species
@@ -16,12 +16,11 @@
 // inference, persistence, settings or the API.
 //
 // Every exception and uncertainty fails open (the detection is accepted as it
-// is today): a whitelisted species, a trusted
-// model, unknown taxonomy, unreadable model metadata,
-// a datastore error, or a species the active models do not all share.
+// is today): a trusted model, unknown taxonomy, unreadable model metadata, a
+// datastore error, or a species the active models do not all share.
 //
 // The checks run cheapest-first because the gate is evaluated while
-// p.pendingMutex is held: whitelist, in-memory counts, then the per-day memo,
+// p.pendingMutex is held: in-memory counts, then the per-day memo,
 // then the cached taxonomy and model-support lookups. The datastore is not
 // consulted there at all — warmFirstDailyAcceptance resolves it beforehand,
 // off the lock.
@@ -254,9 +253,9 @@ func (p *Processor) firstDailyGateApplies(item *PendingDetection, settings *conf
 	// effect on the next flush without a restart.
 	isBat := classifier.IsBatCapableModel(item.BestModelID)
 	consensus := &settings.Realtime.FirstDailyConsensus
-	enabled, whitelist := consensus.Enabled, consensus.Whitelist
+	enabled := consensus.Enabled
 	if isBat {
-		enabled, whitelist = consensus.BatEnabled, consensus.BatWhitelist
+		enabled = consensus.BatEnabled
 	}
 	if !enabled {
 		return firstDailyNormal, firstDailyCandidate{}
@@ -265,13 +264,6 @@ func (p *Processor) firstDailyGateApplies(item *PendingDetection, settings *conf
 	result := &item.Detection.Result
 	scientificName := result.Species.ScientificName
 	if scientificName == "" || result.Timestamp.IsZero() {
-		return firstDailyNormal, firstDailyCandidate{}
-	}
-
-	// Whitelisted species always retain normal single-model behaviour. Keep this
-	// before taxonomy, model-support and datastore work so an exemption is free
-	// apart from the same canonical name matching used by the species exclude list.
-	if isSpeciesExcluded(result.Species.CommonName, scientificName, whitelist) {
 		return firstDailyNormal, firstDailyCandidate{}
 	}
 

@@ -120,7 +120,6 @@ import { settingsStore, settingsActions, realtimeSettings } from '$lib/stores/se
 import { getAvailableModels, refreshModels } from '$lib/stores/models.svelte';
 import { toastActions } from '$lib/stores/toast';
 import { t } from '$lib/i18n';
-import { api } from '$lib/utils/api';
 import { formatDate } from '$lib/utils/formatters';
 import { navigation } from '$lib/stores/navigation.svelte';
 import { ApiError } from '$lib/utils/api';
@@ -1105,7 +1104,7 @@ describe('AnalysisSettingsPage model gallery optimize + permanent card', () => {
   });
 });
 
-describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
+describe('AnalysisSettingsPage first-daily consensus', () => {
   let initialSettings: Parameters<typeof settingsStore.set>[0];
   let initialRealtime: RealtimeSettings | undefined;
 
@@ -1127,14 +1126,14 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
     vi.mocked(modelsApi.fetchInstalled).mockResolvedValue([]);
     vi.mocked(modelsApi.fetchModelRegions).mockRejectedValue(new Error('no regions in test'));
     (realtimeSettings as Writable<Record<string, unknown>>).set({
-      firstDailyConsensus: { enabled: true, whitelist: ['Great Tit'] },
+      firstDailyConsensus: { enabled: true },
     });
     settingsStore.update(s => ({
       ...s,
       originalData: {
         ...s.originalData,
         realtime: {
-          firstDailyConsensus: { enabled: true, whitelist: ['Great Tit'] },
+          firstDailyConsensus: { enabled: true },
         },
       },
     }));
@@ -1145,92 +1144,12 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
     await fireEvent.click(screen.getByRole('tab', { name: /analysis\.tabs\.filters/ }));
   }
 
-  it('renders the saved whitelist and preserves bat settings when adding birds', async () => {
-    (realtimeSettings as Writable<Record<string, unknown>>).set({
-      firstDailyConsensus: {
-        enabled: true,
-        whitelist: ['Great Tit'],
-        batEnabled: true,
-        batWhitelist: ['Common Pipistrelle'],
-      },
-    });
-    await renderFiltersTab();
-
-    expect(await screen.findByText('Great Tit')).toBeInTheDocument();
-    const input = screen.getByLabelText('Add an exempt bird species');
-    await fireEvent.input(input, { target: { value: 'Parus major' } });
-    await waitFor(() => expect(input).toBeEnabled());
-    await fireEvent.click(
-      within(input.closest('fieldset') ?? document.body).getByRole('button', {
-        name: 'Add species',
-      })
-    );
-
-    expect(settingsActions.updateSection).toHaveBeenCalledWith('realtime', {
-      firstDailyConsensus: {
-        enabled: true,
-        whitelist: ['Great Tit', 'Parus major'],
-        batEnabled: true,
-        batWhitelist: ['Common Pipistrelle'],
-        trustedModels: [],
-      },
-    });
-  });
-
-  it('disables the whitelist editor while the rule is off and explains why', async () => {
-    (realtimeSettings as Writable<Record<string, unknown>>).set({
-      firstDailyConsensus: { enabled: false, whitelist: [] },
-    });
-    await renderFiltersTab();
-
-    const input = screen.getByLabelText('Add an exempt bird species');
-    expect(input).toBeDisabled();
-    const reason = screen.getByText('Turn on the option above to edit the bird species whitelist.');
-    expect(input.closest('fieldset')).toHaveAttribute('aria-describedby', reason.id);
-  });
-
-  it('loads predictions for bats alone and preserves bird settings when editing bats', async () => {
-    (realtimeSettings as Writable<Record<string, unknown>>).set({
-      firstDailyConsensus: {
-        enabled: false,
-        whitelist: ['Great Tit'],
-        batEnabled: true,
-        batWhitelist: ['Common Pipistrelle'],
-      },
-    });
-    await renderFiltersTab();
-
-    expect(await screen.findByText('Common Pipistrelle')).toBeInTheDocument();
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/v2/range/species/list'));
-    expect(screen.getByLabelText('Add an exempt bird species')).toBeDisabled();
-    const input = screen.getByLabelText('Add an exempt bat species');
-    await waitFor(() => expect(input).toBeEnabled());
-    await fireEvent.input(input, { target: { value: 'Pipistrellus pygmaeus' } });
-    await waitFor(() => expect(input).toBeEnabled());
-    await fireEvent.click(
-      within(input.closest('fieldset') ?? document.body).getByRole('button', {
-        name: 'Add species',
-      })
-    );
-    expect(settingsActions.updateSection).toHaveBeenLastCalledWith('realtime', {
-      firstDailyConsensus: {
-        enabled: false,
-        whitelist: ['Great Tit'],
-        batEnabled: true,
-        batWhitelist: ['Common Pipistrelle', 'Pipistrellus pygmaeus'],
-        trustedModels: [],
-      },
-    });
-  });
-
   it.each(['bird', 'bat'])(
     'preserves the other family when toggling %s consensus',
     async family => {
       const consensus = {
         enabled: true,
-        whitelist: ['Great Tit'],
         batEnabled: true,
-        batWhitelist: ['Common Pipistrelle'],
         trustedModels: [],
       };
       (realtimeSettings as Writable<Record<string, unknown>>).set({
@@ -1260,7 +1179,6 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
       (realtimeSettings as Writable<Record<string, unknown>>).set({
         firstDailyConsensus: {
           enabled: true,
-          whitelist: [],
           trustedModels: ['BirdNET_Plus_V3.0'],
         },
       });
@@ -1283,37 +1201,6 @@ describe('AnalysisSettingsPage first-daily consensus whitelist', () => {
     } finally {
       vi.mocked(getAvailableModels).mockReturnValue([]);
     }
-  });
-
-  it('disables the bat editor independently and links its explanation', async () => {
-    await renderFiltersTab();
-    await waitFor(() => expect(screen.getByLabelText('Add an exempt bird species')).toBeEnabled());
-    const input = screen.getByLabelText('Add an exempt bat species');
-    expect(input).toBeDisabled();
-    const reason = screen.getByText('Turn on the option above to edit the bat species whitelist.');
-    expect(input.closest('fieldset')).toHaveAttribute('aria-describedby', reason.id);
-  });
-
-  it('retries a failed prediction load after the rule is disabled and re-enabled', async () => {
-    let speciesCalls = 0;
-    vi.mocked(api.get).mockImplementation(async url => {
-      if (url !== '/api/v2/range/species/list') return {};
-      speciesCalls++;
-      if (speciesCalls === 1) throw new Error('temporary failure');
-      return { species: [] };
-    });
-    await renderFiltersTab();
-    await waitFor(() => expect(speciesCalls).toBe(1));
-
-    (realtimeSettings as Writable<Record<string, unknown>>).set({
-      firstDailyConsensus: { enabled: false, whitelist: [] },
-    });
-    await Promise.resolve();
-    (realtimeSettings as Writable<Record<string, unknown>>).set({
-      firstDailyConsensus: { enabled: true, whitelist: [] },
-    });
-
-    await waitFor(() => expect(speciesCalls).toBe(2));
   });
 });
 

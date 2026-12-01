@@ -856,14 +856,12 @@ type FalsePositiveFilterSettings struct {
 // second model that also cleared its normal threshold.
 //
 // Each rule only applies to species every active model of that family can
-// predict. Other taxa, family-whitelisted species, and species unique to one
-// model are unaffected. Both families are disabled by default.
+// predict. Other taxa and species unique to one model are unaffected. Both
+// families are disabled by default.
 // See internal/analysis/processor/first_daily_consensus.go.
 type FirstDailyConsensusSettings struct {
 	Enabled       bool     `yaml:"enabled" json:"enabled"`             // true to require a second bird model to confirm a species' first detection each day
-	Whitelist     []string `yaml:"whitelist" json:"whitelist"`         // bird species exempt from the first-daily consensus rule, by common or scientific name
 	BatEnabled    bool     `yaml:"batenabled" json:"batEnabled"`       // true to require a second bat model to confirm a species' first detection each day
-	BatWhitelist  []string `yaml:"batwhitelist" json:"batWhitelist"`   // bat species exempt from the first-daily consensus rule, by common or scientific name
 	TrustedModels []string `yaml:"trustedmodels" json:"trustedModels"` // models whose detections need no second model (config IDs as in models.enabled); empty applies the rule to every model
 }
 

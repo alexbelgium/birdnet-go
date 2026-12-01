@@ -284,39 +284,6 @@ func TestShouldDiscardFirstDailyDetection_TrustedModels(t *testing.T) {
 	}
 }
 
-func TestShouldDiscardFirstDailyDetection_Whitelist(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name      string
-		whitelist []string
-	}{
-		{name: "common name case insensitive", whitelist: []string{"great tit"}},
-		{name: "scientific name case insensitive", whitelist: []string{"PARUS MAJOR"}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			p := &Processor{}
-			markSpeciesShared(p, true)
-			markMemo(p, false)
-			item := newConsensusDetection(birdNETModel, "", map[string]float64{birdNETModel: 0.8})
-
-			discard, _ := p.shouldDiscardFirstDailyDetection(item, newConsensusSettings())
-			require.True(t, discard, "the fixture must trigger the consensus gate without an exemption")
-
-			settings := newConsensusSettings()
-			settings.Realtime.FirstDailyConsensus.Whitelist = tt.whitelist
-			discard, reason := p.shouldDiscardFirstDailyDetection(item, settings)
-
-			assert.False(t, discard)
-			assert.Empty(t, reason)
-		})
-	}
-}
-
 // TestShouldDiscardFirstDailyDetection_DynamicThreshold covers the exception for
 // a species whose bar dynamic thresholding has actually lowered: the operator
 // asked for a more permissive gate, so one model is enough. An expired
@@ -730,16 +697,14 @@ func TestWarmFirstDailyAcceptance_SkipsIneligibleDetections(t *testing.T) {
 func TestFirstDailyConsensusFamilySettings(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name                        string
-		birdEnabled, batEnabled     bool
-		birdWhitelist, batWhitelist []string
-		birdGated, batGated         bool
+		name                    string
+		birdEnabled, batEnabled bool
+		birdGated, batGated     bool
 	}{
 		{name: "both default off"},
 		{name: "birds only", birdEnabled: true, birdGated: true},
 		{name: "bats only", batEnabled: true, batGated: true},
-		{name: "bird whitelist only exempts birds", birdEnabled: true, batEnabled: true, birdWhitelist: []string{consensusSpecies}, batGated: true},
-		{name: "bat whitelist only exempts bats", birdEnabled: true, batEnabled: true, batWhitelist: []string{consensusSpecies}, birdGated: true},
+		{name: "both", birdEnabled: true, batEnabled: true, birdGated: true, batGated: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -747,7 +712,6 @@ func TestFirstDailyConsensusFamilySettings(t *testing.T) {
 			settings := newConsensusSettings()
 			settings.Realtime.FirstDailyConsensus = conf.FirstDailyConsensusSettings{
 				Enabled: tt.birdEnabled, BatEnabled: tt.batEnabled,
-				Whitelist: tt.birdWhitelist, BatWhitelist: tt.batWhitelist,
 			}
 			p := &Processor{}
 			markSpeciesShared(p, true)
