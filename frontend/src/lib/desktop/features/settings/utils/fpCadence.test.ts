@@ -14,6 +14,7 @@ import type {
   AnalysisCadenceModel,
 } from '$lib/desktop/features/system/inference.types';
 import {
+  BATSPOT_STEP_SECONDS,
   BATTYBIRDNET_STEP_SECONDS,
   BSG_BAT_STEP_DEFAULT_FRAMES,
   BSG_BAT_STEP_MAX_FRAMES,
@@ -167,6 +168,7 @@ describe('fpCadence', () => {
         return bsgBatStepSeconds(resolveBsgBatStepFrames(row.stepFrames));
       }
       if (row.modelId === 'Bat') return BATTYBIRDNET_STEP_SECONDS;
+      if (row.modelId === 'BATSPOT') return BATSPOT_STEP_SECONDS;
       return modelStepSeconds(row.clipMs, overlapSecondsToNs(row.overlapSec));
     }
 
@@ -177,7 +179,7 @@ describe('fpCadence', () => {
       expect(mismatches).toEqual([]);
     });
 
-    it('covers BSG-BAT at the range ends and the default, and BattyBirdNET', () => {
+    it('covers BSG-BAT at the range ends and the default, BattyBirdNET and BatSpot', () => {
       const bsgFrames = new Set(
         rows.filter(r => r.modelId === 'BSG_BAT').map(r => r.stepFrames ?? 0)
       );
@@ -188,6 +190,7 @@ describe('fpCadence', () => {
         BSG_BAT_STEP_MAX_FRAMES,
       ]);
       expect(rows.some(r => r.modelId === 'Bat')).toBe(true);
+      expect(rows.some(r => r.modelId === 'BATSPOT')).toBe(true);
     });
   });
 

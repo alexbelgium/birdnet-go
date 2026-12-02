@@ -83,6 +83,7 @@
     watchAcousticModels,
   } from '$lib/stores/acousticModels.svelte';
   import {
+    BATSPOT_STEP_SECONDS,
     BATTYBIRDNET_STEP_SECONDS,
     BSG_BAT_STEP_MAX_FRAMES,
     BSG_BAT_STEP_MIN_FRAMES,
@@ -206,8 +207,9 @@
   // by hand; nothing enforces it, but it is only placeholder text, so drift
   // would be cosmetic.
   const DEFAULT_HUGGINGFACE_ENDPOINT = 'https://huggingface.co';
-  /** Catalog ID of the BSG-BAT model (the other bat catalog entries are BattyBirdNET models). */
+  /** Catalog IDs of the bat models that are not BattyBirdNET models. */
   const BSG_BAT_CATALOG_ID = 'bsg-bat';
+  const BATSPOT_CATALOG_ID = 'batspot';
   /** Frames are whole numbers. */
   const BSG_BAT_STEP_INCREMENT = 1;
   /** Decimals of the step shown in seconds (one frame is 2 ms, so 0.01 s is five frames). */
@@ -546,8 +548,15 @@
   const hasBatModel = $derived(catalog.some(e => e.installed && e.category === 'bat'));
   const hasBsgBatModel = $derived(catalog.some(e => e.installed && e.id === BSG_BAT_CATALOG_ID));
   const hasBattyBirdNetModel = $derived(
-    catalog.some(e => e.installed && e.category === 'bat' && e.id !== BSG_BAT_CATALOG_ID)
+    catalog.some(
+      e =>
+        e.installed &&
+        e.category === 'bat' &&
+        e.id !== BSG_BAT_CATALOG_ID &&
+        e.id !== BATSPOT_CATALOG_ID
+    )
   );
+  const hasBatSpotModel = $derived(catalog.some(e => e.installed && e.id === BATSPOT_CATALOG_ID));
   const batFPLevel = $derived(bat.falsePositiveFilter?.level ?? 0);
 
   // ── Detection thresholds table ────────────────────────────────────────
@@ -1638,8 +1647,8 @@
   ];
 
   // Bat has only 3 meaningful levels: Off=bypass (1 det), Moderate and Strict. How many
-  // confirmations they need depends on the model's step (BattyBirdNET 1.5 s, BSG-BAT its
-  // configured step). Lenient is functionally identical to Off for BattyBirdNET, so it's excluded.
+  // confirmations they need depends on the model's step (BattyBirdNET 1.5 s, BatSpot 1 s,
+  // BSG-BAT its configured step). Lenient is functionally identical to Off for BattyBirdNET, so it's excluded.
   const BAT_FP_LEVELS: FilterLevel[] = [
     {
       value: 0,
@@ -1659,8 +1668,9 @@
   ];
 
   // Bat FP filter calculation helpers: the same confirmation formula as the backend, applied to
-  // the step each bat model runs at. BattyBirdNET has a fixed 1.5 s step; BSG-BAT uses the step in
-  // the form, so an unsaved step shows its count before saving.
+  // the step each bat model runs at. BattyBirdNET has a fixed 1.5 s step and BatSpot a fixed 1 s
+  // one; BSG-BAT uses the step in the form, so an unsaved step shows its count
+  // before saving.
   function battyBirdNetMinDetections(level: number): number {
     return minDetectionsForStep(BATTYBIRDNET_STEP_SECONDS, level);
   }
@@ -1692,16 +1702,26 @@
     const baseDescription = t(descKey);
     if (level === 0) return baseDescription;
 
-    if (hasBattyBirdNetModel && hasBsgBatModel) {
+    if (hasBattyBirdNetModel && hasBsgBatModel && !hasBatSpotModel) {
       return t('analysis.detection.batFalsePositiveFilter.detectionCountByModel', {
         batty: battyBirdNetMinDetections(level).toString(),
         bsgBat: bsgBatMinDetections(level).toString(),
         description: baseDescription,
       });
     }
-    const minDet = hasBsgBatModel ? bsgBatMinDetections(level) : battyBirdNetMinDetections(level);
+    const counts: [string, number][] = [];
+    if (hasBattyBirdNetModel) counts.push(['BattyBirdNET', battyBirdNetMinDetections(level)]);
+    if (hasBsgBatModel) counts.push(['BSG-BAT', bsgBatMinDetections(level)]);
+    if (hasBatSpotModel) {
+      counts.push(['BatSpot', minDetectionsForStep(BATSPOT_STEP_SECONDS, level)]);
+    }
+    // Model names need no translation, so any combination reuses the single-count sentence.
+    const count =
+      counts.length > 1
+        ? counts.map(([name, n]) => `${name}: ${n}`).join(' / ')
+        : (counts[0]?.[1] ?? battyBirdNetMinDetections(level)).toString();
     return t('analysis.detection.batFalsePositiveFilter.detectionCount', {
-      count: minDet.toString(),
+      count,
       description: baseDescription,
     });
   }
