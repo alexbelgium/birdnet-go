@@ -312,15 +312,15 @@ func (b *batSpot) ResolvedModelPath() string { return b.modelPath }
 // lock is released, so a reload never waits on m03 while holding it.
 func (b *batSpot) Close() error {
 	b.mu.Lock()
-	if b.model == nil {
-		b.mu.Unlock()
-		return nil
+	var err error
+	if b.model != nil {
+		err = b.model.Close()
+		b.model = nil
 	}
-	err := b.model.Close()
-	b.model = nil
 	cascade := b.cascade
-	b.cascade = nil
 	b.mu.Unlock()
+	// Every caller waits for the worker, so none returns while m03 still runs.
+	// Predict checks b.model first, so a closed instance never offers a clip.
 	if cascade != nil {
 		cascade.close()
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"os"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -304,8 +305,14 @@ func (c *batSpotCascadeDryRun) process(job *batSpotCascadeJob) {
 		detector, err := c.newDetect(c.detectorPath, c.runtimePath)
 		if err != nil {
 			if c.loadErr == nil {
+				// The load error names file paths, which can hold a user name,
+				// so only its kind is logged.
+				reason := "load failed"
+				if _, statErr := os.Stat(c.detectorPath); os.IsNotExist(statErr) {
+					reason = "not installed"
+				}
 				log.Warn("BatSpot cascade dry-run: m03 detector unavailable, retrying every minute",
-					logger.String("file", batSpotDetectorFile), logger.Error(err))
+					logger.String("file", batSpotDetectorFile), logger.String("reason", reason))
 			}
 			c.loadErr = err
 			c.logRecords(job, batSpotCascadeUnavailable, none, 0, c.skipped.Load())
@@ -336,6 +343,8 @@ func (c *batSpotCascadeDryRun) process(job *batSpotCascadeJob) {
 }
 
 // close stops the worker, abandoning a clip in progress, and releases m03.
+// It is safe to call more than once; every call returns after the worker has
+// stopped.
 func (c *batSpotCascadeDryRun) close() {
 	c.cancel()
 	if c.started.Load() {
