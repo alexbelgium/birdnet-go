@@ -1,6 +1,8 @@
 package classifier
 
 import (
+	"path/filepath"
+
 	"github.com/tphakala/birdnet-go/internal/conf"
 	"github.com/tphakala/birdnet-go/internal/detection"
 	"github.com/tphakala/birdnet-go/internal/errors"
@@ -47,6 +49,11 @@ func buildBatSpotFromFiles(settings *conf.Settings, threads int, files modelFile
 			Context("model", RegistryIDBatSpot).
 			Build()
 	}
+	// The m03 detector is a companion file of the installed variant. A missing
+	// file only matters once the dry run is switched on, which then logs it.
+	model.cascade = newBatSpotCascadeDryRun(filepath.Join(filepath.Dir(files.model), batSpotDetectorFile),
+		settings.BirdNET.ONNXRuntimePath, model.Spec().ClipSampleCount())
+	model.settings = conf.Setting
 	return model, nil
 }
 

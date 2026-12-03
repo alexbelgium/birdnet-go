@@ -51,6 +51,7 @@ func TestBatSpotCatalogMatchesManifest(t *testing.T) {
 	assert.ElementsMatch(t, []CatalogFile{
 		{Role: RoleModel, RemotePath: model.Path, LocalName: model.Path, SHA256: model.SHA256, SizeBytes: model.SizeBytes},
 		{Role: RoleLabels, RemotePath: model.Labels, LocalName: model.Labels, SHA256: model.LabelsSHA256, SizeBytes: model.LabelsSizeBytes},
+		{Role: RoleData, RemotePath: batSpotDetectorFile, LocalName: batSpotDetectorFile, SHA256: batSpotDetectorSHA256, SizeBytes: batSpotDetectorSizeBytes},
 	}, entry.Files)
 	require.Len(t, EntryDocuments(&entry), 1)
 }

@@ -1,0 +1,22 @@
+{
+ "name": "m03_bat_peak",
+ "source": "weak_bat_call_256k_s16le.pcm resampled 256k->192k (scipy resample_poly 3/4, whole file), window with the highest m03 target probability",
+ "window_index": 8,
+ "pcm_file": "m03_bat_peak.pcm.f32",
+ "pcm_len": 3840,
+ "sample_rate": 192000,
+ "input_file": "m03_bat_peak.input.f32",
+ "input_shape": [
+  1,
+  1,
+  29,
+  256
+ ],
+ "input_layout": "[batch,1,frames,freq_bins] C-order",
+ "reference_vs_torch_frontend_maxabs": 8.791685104370117e-07,
+ "logits": [
+  -4.188645839691162,
+  4.066119194030762
+ ],
+ "target_probability": 0.9997400641441345
+}

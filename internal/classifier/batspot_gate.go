@@ -86,9 +86,9 @@ func (f *batSpotFrontend) bandPower(pcm []float32) float64 {
 	}
 	f.computePower(pcm)
 	var sum float64
-	for frame := range batSpotFrames {
+	for frame := range f.spec.frames {
 		start := frame * batSpotSTFTBins
-		for _, power := range f.power[start+batSpotFirstBin : start+batSpotEndBin] {
+		for _, power := range f.power[start+f.spec.firstBin : start+f.spec.endBin] {
 			sum += float64(power)
 		}
 	}

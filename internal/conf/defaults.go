@@ -120,6 +120,7 @@ func setDefaultConfig() {
 	// ultrasonic filter come from the bat section above.
 	viper.SetDefault("bsgbat.threshold", 0.5)
 	viper.SetDefault("batspot.threshold", defaultModelThreshold)
+	viper.SetDefault("batspot.cascadedryrun", false)
 	viper.SetDefault("bsgbat.stepframes", DefaultBSGBatStepFrames)
 
 	// Global model enablement (BirdNET only by default)

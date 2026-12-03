@@ -47,6 +47,8 @@ func batSpotCatalogEntry() CatalogEntry {
 			Files: []CatalogFile{
 				{RemotePath: batSpotModelFile, LocalName: batSpotModelFile, Role: RoleModel, SHA256: batSpotModelSHA256, SizeBytes: batSpotModelSizeBytes},
 				{RemotePath: batSpotLabelsFile, LocalName: batSpotLabelsFile, Role: RoleLabels, SHA256: batSpotLabelsSHA256, SizeBytes: batSpotLabelsSizeBytes},
+				// The m03 call detector, read only by the opt-in cascade dry run.
+				{RemotePath: batSpotDetectorFile, LocalName: batSpotDetectorFile, Role: RoleData, SHA256: batSpotDetectorSHA256, SizeBytes: batSpotDetectorSizeBytes},
 			},
 		}},
 	}

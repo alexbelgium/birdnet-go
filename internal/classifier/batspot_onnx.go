@@ -83,6 +83,10 @@ type batSpot struct {
 	labelPath string
 	// ran records a completed ONNX run. See predictClip.
 	ran bool
+	// cascade and settings drive the opt-in m03 -> m09 cascade dry run; nil
+	// leaves it off.
+	cascade  *batSpotCascadeDryRun
+	settings settingsSource
 }
 
 const (
@@ -187,7 +191,7 @@ func (b *batSpot) Predict(ctx context.Context, samples [][]float32) ([]datastore
 		span.markErrored(errTypeClassifierNil)
 		return nil, errors.NewStd("BatSpot classifier is closed")
 	}
-	results, err := b.predictClip(ctx, samples[0])
+	results, gateWindows, err := b.predictClip(ctx, samples[0])
 	if err != nil {
 		kind := errTypeInvokeFailed
 		if errors.Is(err, ErrNonFiniteScore) {
@@ -197,24 +201,26 @@ func (b *batSpot) Predict(ctx context.Context, samples [][]float32) ([]datastore
 		return nil, err
 	}
 	recordPredictionSuccess(span, len(results), start)
+	b.maybeOfferCascadeDryRun(samples[0], results, gateWindows)
 	return results, nil
 }
 
-func (b *batSpot) predictClip(ctx context.Context, pcm []float32) ([]datastore.Results, error) {
+// predictClip also returns how many windows the gate selected.
+func (b *batSpot) predictClip(ctx context.Context, pcm []float32) ([]datastore.Results, int, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	selected := b.frontend.selectCalls(pcm)
 	if len(selected) == 0 {
 		if b.ran {
-			return nil, nil
+			return nil, 0, nil
 		}
 		// The orchestrator warms up with a silent clip, which the gate drops.
 		// Score one zero row the first time so session allocation and first-run
 		// latency are paid at warm-up rather than on the first bat call.
 		clear(b.input[:batSpotInputSize])
 		var maxima [batSpotClassCount]float32
-		return nil, b.scoreBatch(ctx, 1, &maxima)
+		return nil, 0, b.scoreBatch(ctx, 1, &maxima)
 	}
 
 	for i, start := range selected {
@@ -222,7 +228,7 @@ func (b *batSpot) predictClip(ctx context.Context, pcm []float32) ([]datastore.R
 	}
 	var maxima [batSpotClassCount]float32
 	if err := b.scoreBatch(ctx, len(selected), &maxima); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	results := make([]datastore.Results, 0, len(b.species))
@@ -230,7 +236,7 @@ func (b *batSpot) predictClip(ctx context.Context, pcm []float32) ([]datastore.R
 		results = append(results, datastore.Results{Species: species.label, Confidence: maxima[species.column]})
 	}
 	sortResults(results)
-	return results, nil
+	return results, len(selected), nil
 }
 
 func (b *batSpot) scoreBatch(ctx context.Context, batch int, maxima *[batSpotClassCount]float32) error {
@@ -302,15 +308,22 @@ func (b *batSpot) RuntimeInfo() (device, backend, precision string) {
 // ResolvedModelPath returns the file backing the loaded instance.
 func (b *batSpot) ResolvedModelPath() string { return b.modelPath }
 
-// Close releases the ONNX session.
+// Close releases the ONNX session. The cascade dry run is stopped after the
+// lock is released, so a reload never waits on m03 while holding it.
 func (b *batSpot) Close() error {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	if b.model == nil {
+		b.mu.Unlock()
 		return nil
 	}
 	err := b.model.Close()
 	b.model = nil
+	cascade := b.cascade
+	b.cascade = nil
+	b.mu.Unlock()
+	if cascade != nil {
+		cascade.close()
+	}
 	return err
 }
 

@@ -1,0 +1,22 @@
+{
+ "name": "m03_silence",
+ "source": "all zeros",
+ "window_index": null,
+ "pcm_file": "m03_silence.pcm.f32",
+ "pcm_len": 3840,
+ "sample_rate": 192000,
+ "input_file": "m03_silence.input.f32",
+ "input_shape": [
+  1,
+  1,
+  29,
+  256
+ ],
+ "input_layout": "[batch,1,frames,freq_bins] C-order",
+ "reference_vs_torch_frontend_maxabs": 0.0,
+ "logits": [
+  -2.3950772285461426,
+  2.4000682830810547
+ ],
+ "target_probability": 0.9917980432510376
+}

@@ -120,3 +120,38 @@ func TestBatSpotConfiguredReload_Functional(t *testing.T) {
 	require.Contains(t, o.AllLabels(), newLabel)
 	require.NotContains(t, o.AllLabels(), expected)
 }
+
+const envBatSpotDetector = "BATSPOT_TEST_DETECTOR"
+
+// TestBatSpotDetectorParity_Functional compares m03 ONNX inference with the
+// logits recorded from the converted model at the same 192 kHz PCM inputs.
+func TestBatSpotDetectorParity_Functional(t *testing.T) {
+	modelPath := os.Getenv(envBatSpotDetector)
+	if modelPath == "" {
+		t.Skipf("set %s to the BatSpot m03 ONNX export", envBatSpotDetector)
+	}
+	detector, err := newBatSpotDetector(modelPath, os.Getenv(envBatSpotORTLib))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, detector.close()) })
+
+	rowSize := batSpotDetectorFrontend.inputSize()
+	batch := len(batSpotDetectorFixtures)
+	for i, name := range batSpotDetectorFixtures {
+		pcm := readBatSpotFloat32(t, name+".pcm.f32", batSpotDetectorCallSamples)
+		detector.frontend.window(detector.input[i*rowSize:][:rowSize], pcm)
+	}
+	logits := detector.logits[:batch*batSpotDetectorClasses]
+	require.NoError(t, detector.model.Run(detector.input[:batch*rowSize], logits))
+	for i, name := range batSpotDetectorFixtures {
+		t.Run(name, func(t *testing.T) {
+			var expected struct {
+				Logits            []float32 `json:"logits"`
+				TargetProbability float32   `json:"target_probability"`
+			}
+			require.NoError(t, json.Unmarshal(readBatSpotFixture(t, name+".json"), &expected))
+			row := logits[i*batSpotDetectorClasses:][:batSpotDetectorClasses]
+			require.InDeltaSlice(t, expected.Logits, row, 1e-3)
+			require.InDelta(t, expected.TargetProbability, batSpotTargetProbability(row), 1e-4)
+		})
+	}
+}

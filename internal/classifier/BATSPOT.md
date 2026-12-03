@@ -48,3 +48,63 @@ call recording, a synthetic frequency sweep, and silence. Their inputs and
 expected scores were exported from the upstream PyTorch preprocessing and
 checkpoint. The functional test accepts `BATSPOT_TEST_MODEL`,
 `BATSPOT_TEST_LABELS` and `ONNX_TEST_ORT_LIB` and runs under the `onnx` build tag.
+
+## m03 -> m09 cascade dry run
+
+The published BatSpot pipeline runs two models: the m03 call detector (noise or
+bat call, per 20 ms window) and then m09 on the windows m03 marks. BirdNET-Go
+replaces m03 with the energy gate above. The cascade dry run measures what m03
+would change, on real traffic, without changing any detection.
+
+Switch it on with `cascadedryrun: true` under `batspot` in `config.yaml` (or
+`cascadeDryRun` in `/api/v2/settings/batspot`); it is off by default and takes
+effect on the next clip. The gallery installs `batspot_m03.onnx` next to the
+m09 model; a manual install puts it in the same folder as `modelpath`.
+
+For every clip whose top m09 score reaches the BatSpot threshold (per-species
+threshold overrides are not applied), a background worker:
+
+1. copies the clip and resamples it from 250 kHz to m03's native 192 kHz;
+2. builds m03's input with the same ANIMAL-SPOT frontend (20 ms windows on a
+   10 ms grid, FFT bins 1–126, about 1–95 kHz);
+3. scores the windows four at a time, loudest in band first, and stops at the
+   first window whose bat probability reaches BatSpot's 0.5;
+4. writes one record to `logs/classifier.log`.
+
+Clips below the threshold are not checked: the cascade only removes
+detections, so it cannot differ from the live path on them. Like BatSpot,
+the decision is per clip: m03 may find its call in a window other than the
+ones the gate gave m09. The worker runs
+on one thread outside the shared inference lock and holds at most two clips;
+a clip arriving while both are busy is skipped and counted. Results, stored
+detections and alerts are the same with the dry run on or off.
+
+Each record is a JSON line with `"msg":"BatSpot cascade dry-run"`:
+
+| Field                                      | Meaning                                                                                                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `time`, `clip_scored_at`                   | when the record was written, and when m09 scored the clip                                                                                       |
+| `cascade_decision`                         | `pass` when m03 finds a call anywhere in the clip, `reject` when it finds none, `unavailable` when m03 is not installed, `error` when it failed |
+| `m09_species`, `m09_confidence`            | m09's top species and score                                                                                                                     |
+| `m09_threshold`                            | the BatSpot threshold when the clip was scored                                                                                                  |
+| `gate_windows`                             | windows the energy gate gave m09 (1 to 4)                                                                                                       |
+| `m03_max_probability`                      | highest m03 bat probability among the scored windows                                                                                            |
+| `m03_best_window_ms`                       | start of that window in the clip, in ms                                                                                                         |
+| `m03_windows_scanned`, `m03_windows_total` | windows scored before the decision, and windows in the clip                                                                                     |
+| `m03_elapsed`                              | resampling and m03 time for the clip                                                                                                            |
+| `skipped_busy_total`                       | clips skipped so far because the worker was busy                                                                                                |
+
+Match a record to a stored detection by species and time (`clip_scored_at`
+falls within about a second of the detection's end). For example, the share of
+m09 detections m03 would have removed, per species:
+
+```bash
+grep '"msg":"BatSpot cascade dry-run"' logs/classifier.log |
+  jq -r '[.m09_species, .cascade_decision] | @tsv' | sort | uniq -c
+```
+
+m03 costs about 48 ms per window on one Intel N150 thread. A clip with a clear
+call usually stops after one batch of four windows (about 0.2 s); a clip where
+m03 finds nothing scores all 100 windows (about 5 s). With such clips
+arriving more often than every 5 seconds the worker falls behind and
+`skipped_busy_total` grows.
