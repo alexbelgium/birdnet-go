@@ -31,6 +31,7 @@ describe('thresholdDescriptor', () => {
     [REGISTRY_ID.birdnetPlusV30, 'optional', 'birdnetplus'],
     [REGISTRY_ID.bat, 'own', 'bat'],
     [REGISTRY_ID.bsgBat, 'own', 'bsgbat'],
+    [REGISTRY_ID.batSpot, 'own', 'batspot'],
   ])('maps %s to a %s row saved to %s', (registryId, kind, section) => {
     const descriptor = thresholdDescriptor(model(registryId));
     expect(descriptor?.kind).toBe(kind);

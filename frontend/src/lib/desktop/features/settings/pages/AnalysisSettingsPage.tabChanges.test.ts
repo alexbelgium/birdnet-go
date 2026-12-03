@@ -180,6 +180,7 @@ const MODEL = {
   },
   bat: { id: 'bat', registryId: 'Bat', name: 'Bat Classifier', category: 'bat' },
   bsgbat: { id: 'bsg_bat', registryId: 'BSG_BAT', name: 'BSG-BAT', category: 'bat' },
+  batspot: { id: 'batspot', registryId: 'BATSPOT', name: 'BatSpot', category: 'bat' },
 } satisfies Record<string, BackendModel>;
 
 /** Tabs that are always present, in page order. The Bats tab exists only with a bat model. */
@@ -412,6 +413,13 @@ describe('AnalysisSettingsPage tab change dots', () => {
         saved: { threshold: 0.5 },
         edit: { threshold: EDITED_THRESHOLD },
       },
+      {
+        name: 'BatSpot',
+        model: MODEL.batspot,
+        section: 'batspot',
+        saved: { threshold: 0.5 },
+        edit: { threshold: EDITED_THRESHOLD },
+      },
     ];
 
     it.each(rowCases)(
@@ -480,6 +488,19 @@ describe('AnalysisSettingsPage tab change dots', () => {
       await tick();
 
       expect(descriptionOf(batsTab)).toBe('');
+      expect(dottedTabs()).toEqual([]);
+    });
+
+    it('shows no dot for BatSpot while no batspot section is saved', async () => {
+      modelsList.current = [MODEL.batspot];
+      seedSection('bat', { enabled: true, threshold: 0.5, nighttimeOnly: true });
+      vi.mocked(modelsApi.fetchCatalog).mockResolvedValue({
+        catalog: [batCatalogEntry('batspot')],
+      });
+      render(AnalysisSettingsPage);
+      await screen.findByRole('spinbutton', { name: MODEL.batspot.name });
+      await tick();
+
       expect(dottedTabs()).toEqual([]);
     });
   });
@@ -703,6 +724,19 @@ describe('AnalysisSettingsPage detection thresholds', () => {
     expect(
       vi.mocked(settingsActions.updateSection).mock.calls.map(([section]) => section)
     ).not.toContain('bat');
+  });
+  it('saves a BatSpot threshold to the batspot section', async () => {
+    modelsList.current = [MODEL.batspot];
+    seedSection('batspot', { threshold: 0.5 });
+    render(AnalysisSettingsPage);
+    const input = await screen.findByRole('spinbutton', { name: MODEL.batspot.name });
+
+    const user = userEvent.setup();
+    await user.clear(input);
+    await user.type(input, '0.62');
+    await user.tab();
+
+    expect(settingsActions.updateSection).toHaveBeenLastCalledWith('batspot', { threshold: 0.62 });
   });
 });
 

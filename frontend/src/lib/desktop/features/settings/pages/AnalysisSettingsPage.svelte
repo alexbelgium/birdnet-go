@@ -145,6 +145,7 @@
     birdNetPlusSettings,
     setValidationIssues,
     type BSGBatSettings,
+    type BatSpotSettings,
   } from '$lib/stores/settings';
   import { cn } from '$lib/utils/cn.js';
   import { hasSettingsChanged } from '$lib/utils/settingsChanges';
@@ -536,6 +537,9 @@
   let bsgBat: BSGBatSettings = $derived(
     $bsgBatSettings ?? { threshold: SECTION_THRESHOLD_DEFAULT }
   );
+  let batSpot: BatSpotSettings = $derived(
+    store.formData.batspot ?? { threshold: SECTION_THRESHOLD_DEFAULT }
+  );
   // The step the form shows: the saved value, or the default for 0 or no value (the API can store
   // a raw 0, which the backend resolves to the default).
   const bsgBatStepFrames = $derived(resolveBsgBatStepFrames(bsgBat.stepFrames));
@@ -612,6 +616,7 @@
       birdnetplus: birdnetPlus,
       bat,
       bsgbat: bsgBat,
+      batspot: batSpot,
     }),
   });
   const batChange: ChangePair = $derived({
@@ -1810,6 +1815,8 @@
         return bat;
       case 'bsgbat':
         return bsgBat;
+      case 'batspot':
+        return batSpot;
     }
   }
 

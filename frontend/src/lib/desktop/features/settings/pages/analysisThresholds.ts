@@ -18,6 +18,7 @@ export const REGISTRY_ID = {
   bat: 'Bat',
   bsg: 'BSG',
   bsgBat: 'BSG_BAT',
+  batSpot: 'BATSPOT',
 } as const;
 
 /** Config alias of the built-in BirdNET model (conf.ModelIDBirdNET). */
@@ -37,7 +38,8 @@ export const SECTION_THRESHOLD_DEFAULT = 0.5;
 export type ThresholdRowKind = 'shared' | 'optional' | 'own';
 
 /** Settings sections that hold a threshold (birdnet holds the shared threshold). */
-export type ThresholdSection = 'birdnet' | 'perch' | 'birdnetv3' | 'birdnetplus' | 'bat' | 'bsgbat';
+export type ThresholdSection =
+  'birdnet' | 'perch' | 'birdnetv3' | 'birdnetplus' | 'bat' | 'bsgbat' | 'batspot';
 
 /** Settings sections that hold a classifier's own threshold. */
 export type ClassifierThresholdSection = Exclude<ThresholdSection, 'birdnet'>;
@@ -75,6 +77,7 @@ const DESCRIPTORS = new Map<string, ThresholdRowDescriptor>([
   [REGISTRY_ID.birdnetPlusV30, { kind: 'optional', section: 'birdnetplus', ...SECTION_BOUNDS }],
   [REGISTRY_ID.bat, { kind: 'own', section: 'bat', ...SECTION_BOUNDS }],
   [REGISTRY_ID.bsgBat, { kind: 'own', section: 'bsgbat', ...SECTION_BOUNDS }],
+  [REGISTRY_ID.batSpot, { kind: 'own', section: 'batspot', ...SECTION_BOUNDS }],
 ]);
 
 /** The descriptor for one listed model, or undefined when it has no threshold row. */

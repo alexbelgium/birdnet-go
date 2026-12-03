@@ -175,6 +175,17 @@ export interface BSGBatSettings {
   stepFrames?: number;
 }
 
+// BatSpot bat classifier (m09). It has its own confidence threshold; the schedule, false positive
+// filter and ultrasonic filter come from the bat section. modelPath and labelPath are managed by
+// the model gallery, and cascadeDryRun (the m03 -> m09 cascade dry run) is set in config.yaml;
+// neither is part of the detection-settings form.
+export interface BatSpotSettings {
+  modelPath?: string | null;
+  labelPath?: string | null;
+  threshold: number;
+  cascadeDryRun?: boolean;
+}
+
 // Additional acoustic classifiers (Perch v2, BirdNET v3.0, BirdNET+ v3.0). Their detections
 // follow the BirdNET v2.4 threshold (birdnet.threshold) unless overrideThreshold is enabled,
 // in which case `threshold` gates them instead. modelPath/labelPath/locale are
@@ -951,6 +962,7 @@ export interface SettingsFormData {
   bat?: BatSettings;
   forkModels?: { batDetect2?: ForkBatModelSettings };
   bsgbat?: BSGBatSettings;
+  batspot?: BatSpotSettings;
   perch?: PerchSettings;
   birdnetv3?: BirdNetV3Settings;
   birdnetplus?: BirdNetPlusSettings;
