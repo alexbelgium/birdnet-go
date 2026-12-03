@@ -3,8 +3,11 @@
 package classifier
 
 // catalogDocuments lists the licence and policy documents of each model repo, as
-// pinned by the vendored acoustic-models manifests.
+// pinned by the vendored model manifests.
 var catalogDocuments = map[string][]CatalogDocument{
+	"alexbelgium/BattyBirdNET-Belgium": {
+		{Kind: "license", URL: "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"},
+	},
 	"tphakala/BSG-BAT": {
 		{Kind: "license", URL: "https://creativecommons.org/licenses/by/4.0/legalcode"},
 	},

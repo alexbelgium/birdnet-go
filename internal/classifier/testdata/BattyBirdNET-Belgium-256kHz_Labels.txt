@@ -1,0 +1,22 @@
+Barbastella barbastellus_Western barbastelle
+Eptesicus serotinus_Serotine
+Myotis bechsteinii_Bechstein's bat
+Myotis brandtii_Brandt's bat
+Myotis dasycneme_Pond bat
+Myotis daubentonii_Daubenton's bat
+Myotis emarginatus_Geoffroy's bat
+Myotis myotis_Greater mouse-eared bat
+Myotis mystacinus_Whiskered bat
+Myotis nattereri_Natterer's bat
+Nyctalus leisleri_Lesser noctule
+Nyctalus noctula_Common noctule
+Pipistrellus kuhlii_Kuhl's pipistrelle
+Pipistrellus nathusii_Nathusius' pipistrelle
+Pipistrellus pipistrellus_Common pipistrelle
+Pipistrellus pygmaeus_Soprano pipistrelle
+Plecotus auritus_Brown long-eared bat
+Plecotus austriacus_Grey long-eared bat
+Rhinolophus ferrumequinum_Greater horseshoe bat
+Rhinolophus hipposideros_Lesser horseshoe bat
+Vespertilio murinus_Parti-coloured bat
+noise
