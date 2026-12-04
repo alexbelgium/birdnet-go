@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,9 +16,7 @@ import (
 
 const (
 	belgiumTestLabelsFile = "BattyBirdNET-Belgium-256kHz_Labels.txt"
-	belgiumTestNoiseLabel = "noise"
-	belgiumTestSpecies    = 21
-	belgiumTestClasses    = 22
+	belgiumTestSpecies    = 17
 )
 
 func TestBatBelgiumCatalogEntry(t *testing.T) {
@@ -27,10 +26,10 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 		catalogID    = "battybirdnet-belgium"
 		repo         = "alexbelgium/BattyBirdNET-Belgium"
 		modelFile    = "BattyBirdNET-Belgium-256kHz_fp32.onnx"
-		modelSize    = 5360999
-		modelSHA256  = "dbfc88a53e10249b3a8681190758c08a2225cee850f684ee026caeae84bae6f3"
-		labelsSize   = 788
-		labelsSHA256 = "fd92c8d9c28864c9bc15927562982ccff10cb7b15f13f9d04ff478aa045ffcac"
+		modelSize    = 5335379
+		modelSHA256  = "ac45e18a01d23b809dbabb7263e839f3f30cfa2947265b5106fc324b850d1173"
+		labelsSize   = 665
+		labelsSHA256 = "3cc2fe3d692c1aa63b9e5ce67ce873486ac481f1b1ebf0cd0b18f91cb3f3257f"
 		licenseURL   = "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"
 	)
 	entry, ok := GetCatalogEntry(catalogID)
@@ -46,7 +45,8 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 	assert.Equal(t, belgiumTestSpecies, entry.SpeciesCount)
 	assert.Equal(t, repo, entry.HuggingFaceRepo)
 	assert.Equal(t, "https://huggingface.co/"+repo, entry.UpstreamURL)
-	assert.Contains(t, entry.Description, "Recommended BattyBirdNET detection threshold is 0.7.")
+	assert.Contains(t, entry.Description, "default bat detection threshold (0.5)")
+	assert.NotContains(t, entry.Description, "0.7")
 	assert.Empty(t, entry.Variants)
 	assert.Equal(t, []RepoDocument{{Repo: repo, Kind: "license", URL: licenseURL}}, EntryDocuments(&entry))
 
@@ -58,8 +58,10 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 
 	labels, err := onnx.LoadLabels(labelsPath)
 	require.NoError(t, err)
-	require.Len(t, labels, belgiumTestClasses)
-	assert.Equal(t, belgiumTestNoiseLabel, labels[len(labels)-1], "noise is the last output")
+	require.Len(t, labels, belgiumTestSpecies, "one output per bat species, no noise output")
+	for _, label := range labels {
+		assert.False(t, strings.HasPrefix(strings.ToLower(label), "noise"), "unexpected noise label %q", label)
+	}
 	assert.ElementsMatch(t, []CatalogFile{
 		{RemotePath: modelFile, LocalName: modelFile, Role: RoleModel, SHA256: modelSHA256, SizeBytes: modelSize},
 		{RemotePath: belgiumTestLabelsFile, LocalName: belgiumTestLabelsFile, Role: RoleLabels, SHA256: labelsSHA256, SizeBytes: labelsSize},

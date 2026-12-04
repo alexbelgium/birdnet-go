@@ -1028,25 +1028,24 @@ func batCatalogEntry(id, name, region string, speciesCount int, fileRegion strin
 // file comes from the BattyBirdNET repo.
 func batBelgiumCatalogEntry() CatalogEntry {
 	const (
-		id                   = "battybirdnet-belgium"
-		region               = "Belgium"
-		author               = "alexbelgium"
-		repo                 = author + "/BattyBirdNET-Belgium"
-		modelCard            = "https://huggingface.co/" + repo
-		speciesCount         = 21
-		recommendedThreshold = "0.7"
-		modelFile            = "BattyBirdNET-Belgium-256kHz_fp32.onnx"
-		modelSHA256          = "dbfc88a53e10249b3a8681190758c08a2225cee850f684ee026caeae84bae6f3"
-		modelSize            = 5360999
-		labelsFile           = "BattyBirdNET-Belgium-256kHz_Labels.txt"
-		labelsSHA256         = "fd92c8d9c28864c9bc15927562982ccff10cb7b15f13f9d04ff478aa045ffcac"
-		labelsSize           = 788
+		id           = "battybirdnet-belgium"
+		region       = "Belgium"
+		author       = "alexbelgium"
+		repo         = author + "/BattyBirdNET-Belgium"
+		modelCard    = "https://huggingface.co/" + repo
+		speciesCount = 17
+		modelFile    = "BattyBirdNET-Belgium-256kHz_fp32.onnx"
+		modelSHA256  = "ac45e18a01d23b809dbabb7263e839f3f30cfa2947265b5106fc324b850d1173"
+		modelSize    = 5335379
+		labelsFile   = "BattyBirdNET-Belgium-256kHz_Labels.txt"
+		labelsSHA256 = "3cc2fe3d692c1aa63b9e5ce67ce873486ac481f1b1ebf0cd0b18f91cb3f3257f"
+		labelsSize   = 665
 	)
 	return CatalogEntry{
 		ID:   id,
 		Name: "BattyBirdNET " + region,
 		Description: "Bat species detection for " + region + ". Based on BattyBirdNET by R. D. Zinck and BirdNET v2.4. " +
-			"Data and credits are documented on the Hugging Face model card. Recommended BattyBirdNET detection threshold is " + recommendedThreshold + ".",
+			"Data and credits are documented on the Hugging Face model card. Scores are meant for the default bat detection threshold (0.5).",
 		Author:          author,
 		License:         battyBirdNETLicense,
 		CommercialUse:   false,
