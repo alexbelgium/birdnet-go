@@ -278,7 +278,7 @@ func normalDetectionWindow(settings *conf.Settings) time.Duration {
 
 type Detections struct {
 	CorrelationID string                       // Unique detection identifier for log correlation
-	pcmData3s     []byte                       // 3s PCM data containing the detection
+	soundscape    birdweather.Soundscape       // Analysis window of the model that scored the detection, with its sample rate
 	Result        detection.Result             // Detection result containing highest match
 	Results       []detection.AdditionalResult // Additional BirdNET prediction results
 }
@@ -383,7 +383,7 @@ func pendingKeyForDetection(sourceID string, det *Detections) string {
 // when filtering is disabled (level 0). It analyzes current overlap settings
 // and suggests an appropriate filter level that matches the user's configuration.
 func suggestLevelForDisabledFilter(overlap float64) {
-	recommendedLevel, _ := getRecommendedLevelForOverlap(overlap)
+	recommendedLevel := getRecommendedLevelForOverlap(overlap)
 	if recommendedLevel > 0 {
 		GetLogger().Info("False positive filtering is disabled",
 			logger.Int("current_level", 0),
@@ -415,7 +415,7 @@ func suggestLevelForDisabledFilter(overlap float64) {
 func validateOverlapForLevel(level int, overlap, minOverlap float64, minDetections int) {
 	if overlap < minOverlap {
 		// Overlap is too low for this level
-		recommendedForCurrent, _ := getRecommendedLevelForOverlap(overlap)
+		recommendedForCurrent := getRecommendedLevelForOverlap(overlap)
 		GetLogger().Warn("Overlap below recommended minimum for filtering level",
 			logger.Int("level", level),
 			logger.String("level_name", getLevelName(level)),
@@ -1454,9 +1454,13 @@ func (p *Processor) createDetection(settings *conf.Settings, item classifier.Res
 	// Generate unique correlation ID for detection tracking
 	correlationID := p.generateCorrelationID(commonName, item.StartTime)
 
+	// An unknown model leaves the rate at 0, which the BirdWeather action refuses
+	// to upload.
+	spec, _ := classifier.GetModelSpec(item.ModelID)
+
 	return Detections{
 		CorrelationID: correlationID,
-		pcmData3s:     item.PCMdata,
+		soundscape:    birdweather.Soundscape{PCMData: item.PCMdata, SampleRate: spec.EffectiveSampleRate()},
 		Result:        detectionResult,
 		Results:       additionalResults,
 	}
@@ -2655,7 +2659,7 @@ func (p *Processor) getDefaultActions(det *Detections, settings *conf.Settings) 
 				EventTracker:  p.GetEventTracker(),
 				BwClient:      bwClient,
 				Result:        det.Result, // Domain model (single source of truth)
-				pcmData:       det.pcmData3s,
+				soundscape:    det.soundscape,
 				RetryConfig:   bwRetryConfig,
 				CorrelationID: det.CorrelationID,
 				liveSettings:  p.currentSettings,
@@ -2995,13 +2999,6 @@ func (p *Processor) getDisplayNameForSource(sourceID string) string {
 	// Fallback: sanitize the source to prevent credential exposure in logs
 	// This handles cases where sourceID might be a raw RTSP URL
 	return privacy.SanitizeRTSPUrl(sourceID)
-}
-
-// Shutdown gracefully stops all processor components using a default combined timeout.
-func (p *Processor) Shutdown() error {
-	ctx, cancel := context.WithTimeout(context.Background(), DefaultFlushTimeout+30*time.Second)
-	defer cancel()
-	return p.ShutdownWithContext(ctx)
 }
 
 // cancelThresholdLifecycle cancels the threshold persistence and cleanup
