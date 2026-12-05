@@ -432,6 +432,55 @@
       "type": "object",
       "description": "BatConfig holds configuration for bat detection using BirdNET v2.4 embeddings."
     },
+    "BatModelsConfig": {
+      "properties": {
+        "batdetect2": {
+          "$ref": "#/$defs/BatONNXPaths",
+          "description": "BatDetect2 configures the optional BatDetect2 UK classifier files."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "BatModelsConfig holds the optional fork-specific bat classifiers."
+    },
+    "BatONNXPaths": {
+      "properties": {
+        "threshold": {
+          "type": "number",
+          "description": "Threshold overrides the shared bat threshold; zero inherits it."
+        },
+        "modelPath": {
+          "type": "string",
+          "description": "ModelPath is the path to the ONNX classifier model."
+        },
+        "labelPath": {
+          "type": "string",
+          "description": "LabelPath is the path to the classifier species labels."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "BatONNXPaths holds an ONNX bat model and label file pair."
+    },
+    "BatSpotConfig": {
+      "properties": {
+        "modelpath": {
+          "type": "string",
+          "description": "ModelPath points to the BatSpot m09 ONNX file."
+        },
+        "labelpath": {
+          "type": "string",
+          "description": "LabelPath points to the 15 labels in checkpoint order."
+        },
+        "threshold": {
+          "type": "number",
+          "description": "Threshold is the per-species confidence threshold (0 to 1, default 0.5)."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "BatSpotConfig holds the local model files and confidence threshold for BatSpot m09."
+    },
     "BirdNETConfig": {
       "properties": {
         "version": {
@@ -2398,6 +2447,10 @@
           "$ref": "#/$defs/BatConfig",
           "description": "Bat detection configuration"
         },
+        "batspot": {
+          "$ref": "#/$defs/BatSpotConfig",
+          "description": "BatSpot m09 bat classifier configuration"
+        },
         "bsgbat": {
           "$ref": "#/$defs/BSGBatConfig",
           "description": "BSG-BAT bat classifier configuration"
@@ -2409,6 +2462,10 @@
         "models": {
           "$ref": "#/$defs/ModelsConfig",
           "description": "Global model enablement and management"
+        },
+        "forkmodels": {
+          "$ref": "#/$defs/BatModelsConfig",
+          "description": "Fork-specific bat classifiers."
         },
         "lowmemory": {
           "$ref": "#/$defs/LowMemoryConfig",

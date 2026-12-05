@@ -360,8 +360,7 @@ func TestCatalogByCategory(t *testing.T) {
 	assert.Len(t, grouped[CategoryWildlife], 3, "expected 3 visible wildlife catalog entries (birdnet-plus-v3.0, perch-v2, birdnet-v3.0)")
 	assert.Len(t, grouped[CategoryBird], 1, "expected 1 visible bird catalog entry (birdnet-v2.4)")
 	assert.Len(t, grouped[CategoryGeomodel], 1, "expected 1 visible geomodel catalog entry")
-	const expectedBatCatalogEntries = 13 // 12 regional BattyBirdNET entries and BSG-BAT
-	assert.Len(t, grouped[CategoryBat], expectedBatCatalogEntries)
+	assert.Len(t, grouped[CategoryBat], 15, "expected 15 bat catalog entries (12 BattyBirdNET regions, BSG-BAT, BatDetect2 and BatSpot)")
 }
 
 func TestEmbeddedCatalog_BatEntriesHaveEmbeddingsFile(t *testing.T) {
@@ -409,7 +408,7 @@ func TestEmbeddedCatalog_EntryCount(t *testing.T) {
 	// updates it. The BattyBirdNET entries come from batCatalogEntry and the tests
 	// name only some of them, so this count is what notices one disappearing. Only
 	// bsg-finland is hidden; the BirdNET v2.4 entry is visible.
-	assert.Len(t, EmbeddedCatalog, 19, "expected 19 total catalog entries")
+	assert.Len(t, EmbeddedCatalog, 21, "expected 21 total catalog entries")
 }
 
 // TestEmbeddedCatalog_PreviewSupersededByBirdNETPlus pins the supersession

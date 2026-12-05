@@ -139,6 +139,16 @@ BatConfig holds configuration for bat detection using BirdNET v2.4 embeddings.
 | `bat.ultrasonicfilter.hopsize` | integer | STFT hop size in samples, 1 to fftsize |
 | `bat.ultrasonicfilter.frequencysplithz` | integer | boundary between audible and ultrasonic bands in Hz |
 
+## batspot
+
+BatSpotConfig holds the local model files and confidence threshold for BatSpot m09.
+
+| Setting | Type | Description |
+|---------|------|-------------|
+| `batspot.modelpath` | string | ModelPath points to the BatSpot m09 ONNX file. |
+| `batspot.labelpath` | string | LabelPath points to the 15 labels in checkpoint order. |
+| `batspot.threshold` | number | Threshold is the per-species confidence threshold (0 to 1, default 0.5). |
+
 ## bsgbat
 
 BSGBatConfig holds configuration for the BSG-BAT bat classifier.
@@ -169,6 +179,16 @@ ModelsConfig holds global model enablement and management settings.
 | `models.enabled` | string[] | list of model IDs to load (e.g., "birdnet", "perch_v2") |
 | `models.directory` | string | base directory for downloaded model files |
 | `models.autoenablemigrated` | boolean | AutoEnableMigrated is an internal marker recording that the classifier's one-shot legacy model auto-enable has run for this config file, so it never re-runs. Do not edit by hand; a managed read-only config may set it true (with configversion: 3) to keep an explicit models.enabled from being re-seeded. Set by the classifier; hidden from the JSON API; the companion-marker rationale (why not ConfigVersion) lives in internal/conf/migrations.go. |
+
+## forkmodels
+
+BatModelsConfig holds the optional fork-specific bat classifiers.
+
+| Setting | Type | Description |
+|---------|------|-------------|
+| `forkmodels.batdetect2.threshold` | number | Threshold overrides the shared bat threshold; zero inherits it. |
+| `forkmodels.batdetect2.modelPath` | string | ModelPath is the path to the ONNX classifier model. |
+| `forkmodels.batdetect2.labelPath` | string | LabelPath is the path to the classifier species labels. |
 
 ## lowmemory
 
