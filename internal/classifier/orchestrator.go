@@ -842,11 +842,8 @@ func (o *Orchestrator) PredictModelTimed(ctx context.Context, modelID string, sa
 	defer entry.mu.Unlock()
 	timing.LockWait = time.Since(waitStart)
 	if entry.instance == nil {
-		return nil, timing, errors.Newf("model %s has been closed", modelID).
-			Component("classifier.orchestrator").
-			Category(errors.CategoryValidation).
-			Context("model_id", modelID).
-			Build()
+		// Not built, so not reported: see ErrModelClosed.
+		return nil, timing, fmt.Errorf("model %s %w", modelID, ErrModelClosed)
 	}
 
 	start := time.Now()
@@ -914,13 +911,6 @@ func (o *Orchestrator) ResolveName(scientificName, locale string) string {
 		}
 	}
 	return ""
-}
-
-// OpenFaunaResolver returns the orchestrator's authoritative name resolver so
-// display surfaces that cannot import the classifier package (the datastore) and
-// the api/v2 controller can share the same instance. Never nil after construction.
-func (o *Orchestrator) OpenFaunaResolver() *openfauna.Resolver {
-	return o.openfauna
 }
 
 // RebuildNameResolver rebuilds the OpenFauna sparse index for the given working
@@ -1204,7 +1194,12 @@ func (o *Orchestrator) GetAllProbableSpeciesWithSettings(date time.Time, week fl
 	// cannot desync them. geoLabels is non-nil only on the universal (v3 geomodel)
 	// path, where it covers every scientific name the geomodel knows regardless of
 	// threshold.
-	scores, geo, _, rfState, err := rfs.probableSpecies(date, week, settings)
+	//
+	// The exclude matcher is built once here and shared by the range-filter scoring, the
+	// participant backfill and the bat loop below, so a non-empty exclude list costs one
+	// OpenFauna dataset pass per call.
+	excluder := newExcludeMatcher(settings.Realtime.Species.Exclude, settings.BirdNET.Locale)
+	scores, geo, _, rfState, err := rfs.probableSpeciesExcluding(date, week, settings, excluder)
 	if err != nil {
 		return nil, err
 	}
@@ -1222,7 +1217,6 @@ func (o *Orchestrator) GetAllProbableSpeciesWithSettings(date time.Time, week fl
 	// fails the uncovered participants open wholesale. It reads the built-over participant
 	// snapshot from rfState, the SAME range-filter generation probableSpecies scored, so a
 	// concurrent reload cannot desync geo from the participant walk.
-	excluder := newExcludeMatcher(settings.Realtime.Species.Exclude, settings.BirdNET.Locale)
 	scores = append(scores, rfs.uncoveredParticipantSpecies(rfState, settings, geo, excluder, seenSci)...)
 
 	// Bat-group models are intentionally not location-filtered: the Bat entry
@@ -2646,6 +2640,12 @@ func (o *Orchestrator) AcousticModelsState() AcousticModelsState {
 // callers match it with errors.Is. Plain sentinel: no telemetry registered at
 // package init.
 var ErrModelNotLoaded = errors.NewStd("model not loaded")
+
+// ErrModelClosed is returned (wrapped, with the model ID) by PredictModel when the
+// model was unloaded, or the orchestrator deleted, while the call waited for its
+// locks. Plain sentinel, never built: nothing failed, so it is not reported. Its
+// text completes "model <id> ...".
+var ErrModelClosed = errors.NewStd("has been closed")
 
 // Reasons a model can be absent from o.models when PredictModel is called.
 // modelNotLoadedReason returns the most specific, most actionable one so a
