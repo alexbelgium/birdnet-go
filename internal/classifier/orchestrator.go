@@ -913,13 +913,6 @@ func (o *Orchestrator) ResolveName(scientificName, locale string) string {
 	return ""
 }
 
-// OpenFaunaResolver returns the orchestrator's authoritative name resolver so
-// display surfaces that cannot import the classifier package (the datastore) and
-// the api/v2 controller can share the same instance. Never nil after construction.
-func (o *Orchestrator) OpenFaunaResolver() *openfauna.Resolver {
-	return o.openfauna
-}
-
 // RebuildNameResolver rebuilds the OpenFauna sparse index for the given working
 // set (range-filtered label strings) at the active BirdNET.Locale. Label strings
 // in "Scientific_Common" form are reduced to their scientific name; an empty
@@ -1201,7 +1194,12 @@ func (o *Orchestrator) GetAllProbableSpeciesWithSettings(date time.Time, week fl
 	// cannot desync them. geoLabels is non-nil only on the universal (v3 geomodel)
 	// path, where it covers every scientific name the geomodel knows regardless of
 	// threshold.
-	scores, geo, _, rfState, err := rfs.probableSpecies(date, week, settings)
+	//
+	// The exclude matcher is built once here and shared by the range-filter scoring, the
+	// participant backfill and the bat loop below, so a non-empty exclude list costs one
+	// OpenFauna dataset pass per call.
+	excluder := newExcludeMatcher(settings.Realtime.Species.Exclude, settings.BirdNET.Locale)
+	scores, geo, _, rfState, err := rfs.probableSpeciesExcluding(date, week, settings, excluder)
 	if err != nil {
 		return nil, err
 	}
@@ -1219,7 +1217,6 @@ func (o *Orchestrator) GetAllProbableSpeciesWithSettings(date time.Time, week fl
 	// fails the uncovered participants open wholesale. It reads the built-over participant
 	// snapshot from rfState, the SAME range-filter generation probableSpecies scored, so a
 	// concurrent reload cannot desync geo from the participant walk.
-	excluder := newExcludeMatcher(settings.Realtime.Species.Exclude, settings.BirdNET.Locale)
 	scores = append(scores, rfs.uncoveredParticipantSpecies(rfState, settings, geo, excluder, seenSci)...)
 
 	// Bat-group models are intentionally not location-filtered: the Bat entry
