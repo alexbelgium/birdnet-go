@@ -27,7 +27,7 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 		repo         = "alexbelgium/BattyBirdNET-Belgium"
 		modelFile    = "BattyBirdNET-Belgium-256kHz_fp32.onnx"
 		modelSize    = 5335379
-		modelSHA256  = "ac45e18a01d23b809dbabb7263e839f3f30cfa2947265b5106fc324b850d1173"
+		modelSHA256  = "9d3eb1a59c6d5fd2cbc017217fa77be1f73517fe4753edbd74d0e26f2b6ff141"
 		labelsSize   = 665
 		labelsSHA256 = "3cc2fe3d692c1aa63b9e5ce67ce873486ac481f1b1ebf0cd0b18f91cb3f3257f"
 		licenseURL   = "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"
