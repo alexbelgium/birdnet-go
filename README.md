@@ -85,7 +85,7 @@ See the [hardware recommendations](https://github.com/tphakala/birdnet-go/wiki/h
 - **BirdNET v2.4** (default, embedded, 6,500+ bird species)
 - **BirdNET+ v3.0** (11,709 species and 16 non-animal sound classes, global plus 44 regional models)
 - **Google Perch v2** (14,795 species across birds, insects, amphibians, and mammals) with taxonomy-based species names
-- **BattyBirdNET** (11 regional bat models) and **BSG-BAT** (experimental, 21 European bat species; requires 192 kHz+ capture, 384 kHz recommended)
+- **BattyBirdNET** (12 regional bat models) and **BSG-BAT** (experimental, 21 European bat species; requires 192 kHz+ capture, 384 kHz recommended)
 - **BatSpot** (experimental, 12 European bat species and species complexes; requires 192 kHz+ capture, 256 kHz recommended)
 - **BirdNET Geomodel v3.0** for location-based range filtering (12,012 species)
 - **Cross-model detection consensus**: Multi-model hit pooling strengthens valid detections, and an optional `realtime.modelconsensus` filter (config file) can require multiple models to agree
@@ -260,7 +260,7 @@ A growing list of community contributors keeps the project moving forward. The c
 
 The BirdNET AI model is by the K. Lisa Yang Center for Conservation Bioacoustics at the Cornell Lab of Ornithology in collaboration with Chemnitz University of Technology (Stefan Kahl, Connor Wood, Maximilian Eibl, Holger Klinck).
 
-The [BattyBirdNET](https://github.com/rdz-oss/BattyBirdNET-Analyzer) bat classifier models are by Richard D. Zinck (R.D. Zinck).
+The original BattyBirdNET bat classifier models are by Richard D. Zinck (R.D. Zinck). BattyBirdNET Belgium is by alexbelgium and is based on BattyBirdNET and BirdNET v2.4. Its model card documents the data and credits. [BattyBirdNET Analyzer](https://github.com/rdz-oss/BattyBirdNET-Analyzer) · [Belgium model card](https://huggingface.co/alexbelgium/BattyBirdNET-Belgium)
 
 The [BSG-BAT](https://doi.org/10.5281/zenodo.15495676) European bat classifier is by Katarina Meramo, Panu Somervuo, Meeri Rannisto, Patrik Lauha, Adrià López-Baucells, Fabrizio Gili, Tomas Roslin, Thomas M. Lilley, and Otso Ovaskainen ([Methods in Ecology and Evolution, 2026](https://doi.org/10.1111/2041-210x.70220)).
 

@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "repo": "alexbelgium/BattyBirdNET-Belgium",
+  "family": "battybirdnet",
+  "family_meta": {
+    "documents": [
+      {
+        "kind": "license",
+        "requires_agreement": false,
+        "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"
+      }
+    ]
+  }
+}

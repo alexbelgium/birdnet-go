@@ -27,6 +27,13 @@ const (
 // known statically. It matches the embedded label file's expected line count.
 const birdnetV24SpeciesCount = 6522
 
+// battyBirdNETEmbeddingsRepo hosts the BirdNET v2.4 embeddings model shared by
+// every BattyBirdNET head; battyBirdNETLicense is the licence of the heads.
+const (
+	battyBirdNETEmbeddingsRepo = "tphakala/BattyBirdNET-onnx"
+	battyBirdNETLicense        = "CC-BY-NC-SA-4.0"
+)
+
 // catalogBackendTFLite is the backend token used as a key in CatalogVariant.Backends
 // for the TensorFlow Lite backend, matching the tokens in the embedded catalog data
 // and the remote manifests. It equals hwprofile.CapTFLite but is kept local so the
@@ -670,13 +677,14 @@ var EmbeddedCatalog = []CatalogEntry{
 		Files:           geomodelFiles(),
 	},
 
-	// Bat models (BSG-BAT, then the BattyBirdNET family by rdz-oss)
+	// Bat models (BSG-BAT, then the BattyBirdNET family)
 	bsgBatCatalogEntry(),
 	batSpotCatalogEntry(),
 	batCatalogEntry("battybirdnet-bavaria", "BattyBirdNET Bavaria", "Bavaria", 32, "Bavaria", false,
 		batFileChecksums{"7ee3936621d180b9fe42f3732703339662b154135ce205f711797bca7daa44ea", 131827, "ff4a3f9a351f202c8712c807c6bb8b29df0b1c75ddab48e543ec76a88a42715c", 966}),
 	batCatalogEntry("battybirdnet-bavaria-high", "BattyBirdNET Bavaria (High)", "Bavaria", 24, "Bavaria", true,
 		batFileChecksums{"3d1d5bc174ed70bfc22a53439fe468a2a4aa317b755600d1e193cefbae307a30", 99026, "26bc12ecf6c5ca9ce8837cd1bebe6e1cb2ce95f0261355a827383c85a0dd9d96", 904}),
+	batBelgiumCatalogEntry(),
 	batCatalogEntry("battybirdnet-eu", "BattyBirdNET EU", "Europe", 30, "EU", false,
 		batFileChecksums{"f316073482ab95f48d65ca76e8b2aaa572019b3d286ab07a68ba57cea52d12f7", 123626, "9ad705d4bcd93040929a059854df968acebefee9f7513e97a558871c3997e65e", 1081}),
 	batCatalogEntry("battybirdnet-scotland", "BattyBirdNET Scotland", "Scotland", 11, "Scotland", false,
@@ -986,7 +994,7 @@ func batCatalogEntry(id, name, region string, speciesCount int, fileRegion strin
 		Name:            name,
 		Description:     "Bat species detection for " + region + " using BirdNET v2.4 embeddings",
 		Author:          "R.D. Zinck",
-		License:         "CC-BY-NC-SA-4.0",
+		License:         battyBirdNETLicense,
 		CommercialUse:   false,
 		Category:        CategoryBat,
 		Region:          region,
@@ -995,7 +1003,7 @@ func batCatalogEntry(id, name, region string, speciesCount int, fileRegion strin
 		RegistryID:      RegistryIDBat,
 		RequiresONNX:    true,
 		UpstreamURL:     "https://github.com/rdz-oss/BattyBirdNET-Analyzer",
-		HuggingFaceRepo: "tphakala/BattyBirdNET-onnx",
+		HuggingFaceRepo: battyBirdNETEmbeddingsRepo,
 		Files: []CatalogFile{
 			{
 				RemotePath: "fp32/" + modelFile,
@@ -1011,16 +1019,65 @@ func batCatalogEntry(id, name, region string, speciesCount int, fileRegion strin
 				SHA256:     checksums.labelsSHA256,
 				SizeBytes:  checksums.labelsSize,
 			},
-			{
-				// RemotePath is the DFT-truncated backbone; LocalName stays the
-				// original filename for drop-in compatibility (see embeddingsSHA256).
-				RemotePath: "birdnet-v2.4-embeddings-fp32-dfttrunc.onnx",
-				LocalName:  "birdnet-v24-embeddings.onnx",
-				Role:       RoleEmbeddings,
-				SHA256:     embeddingsSHA256,
-				SizeBytes:  embeddingsSizeBytes,
-			},
+			batEmbeddingsFile(""),
 		},
+	}
+}
+
+// batBelgiumCatalogEntry returns the BattyBirdNET Belgium entry. Its head and
+// labels are hosted in their own Hugging Face repo; only the shared embeddings
+// file comes from the BattyBirdNET repo.
+func batBelgiumCatalogEntry() CatalogEntry {
+	const (
+		id           = "battybirdnet-belgium"
+		region       = "Belgium"
+		author       = "alexbelgium"
+		repo         = author + "/BattyBirdNET-Belgium"
+		modelCard    = "https://huggingface.co/" + repo
+		speciesCount = 17
+		modelFile    = "BattyBirdNET-Belgium-256kHz_fp32.onnx"
+		modelSHA256  = "9d3eb1a59c6d5fd2cbc017217fa77be1f73517fe4753edbd74d0e26f2b6ff141"
+		modelSize    = 5335379
+		labelsFile   = "BattyBirdNET-Belgium-256kHz_Labels.txt"
+		labelsSHA256 = "3cc2fe3d692c1aa63b9e5ce67ce873486ac481f1b1ebf0cd0b18f91cb3f3257f"
+		labelsSize   = 665
+	)
+	return CatalogEntry{
+		ID:   id,
+		Name: "BattyBirdNET " + region,
+		Description: "Bat species detection for " + region + ". Based on BattyBirdNET by R. D. Zinck and BirdNET v2.4. " +
+			"Data and credits are documented on the Hugging Face model card. Scores are meant for the default bat detection threshold (0.5).",
+		Author:          author,
+		License:         battyBirdNETLicense,
+		CommercialUse:   false,
+		Category:        CategoryBat,
+		Region:          region,
+		SpeciesCount:    speciesCount,
+		Version:         "1.0",
+		RegistryID:      RegistryIDBat,
+		RequiresONNX:    true,
+		UpstreamURL:     modelCard,
+		HuggingFaceRepo: repo,
+		Files: []CatalogFile{
+			{RemotePath: modelFile, LocalName: modelFile, Role: RoleModel, SHA256: modelSHA256, SizeBytes: modelSize},
+			{RemotePath: labelsFile, LocalName: labelsFile, Role: RoleLabels, SHA256: labelsSHA256, SizeBytes: labelsSize},
+			batEmbeddingsFile(battyBirdNETEmbeddingsRepo),
+		},
+	}
+}
+
+// batEmbeddingsFile returns the shared BirdNET v2.4 embeddings file of the bat
+// entries. repoOverride sets the file's own Hugging Face repo; empty means the
+// entry's repo.
+func batEmbeddingsFile(repoOverride string) CatalogFile {
+	// Keep the original local filename so existing installs share the same file.
+	return CatalogFile{
+		RemotePath:      "birdnet-v2.4-embeddings-fp32-dfttrunc.onnx",
+		LocalName:       "birdnet-v24-embeddings.onnx",
+		Role:            RoleEmbeddings,
+		SHA256:          embeddingsSHA256,
+		SizeBytes:       embeddingsSizeBytes,
+		HuggingFaceRepo: repoOverride,
 	}
 }
 
