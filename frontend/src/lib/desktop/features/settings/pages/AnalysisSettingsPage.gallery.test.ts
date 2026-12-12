@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/svelte';
+import { get, type Writable } from 'svelte/store';
+import type { RealtimeSettings } from '$lib/stores/settings';
 import { tick } from 'svelte';
 import type { CatalogEntry, ModelRegionsResponse } from '$lib/types/models';
 import { catalogEntry as birdEntry, downloadProgress } from '../../../../../test/fixtures/catalog';
@@ -114,7 +116,7 @@ import {
   MODEL_CANCEL_UNAVAILABLE_KEY,
   MODEL_OPERATION_IN_PROGRESS_KEY,
 } from '$lib/utils/modelsApi';
-import { settingsStore, settingsActions } from '$lib/stores/settings';
+import { settingsStore, settingsActions, realtimeSettings } from '$lib/stores/settings';
 import { getAvailableModels, refreshModels } from '$lib/stores/models.svelte';
 import { toastActions } from '$lib/stores/toast';
 import { t } from '$lib/i18n';
@@ -1099,6 +1101,106 @@ describe('AnalysisSettingsPage model gallery optimize + permanent card', () => {
     // built-in badge and the baseline hardware chip. (The review dialog, also in the
     // DOM, renders it again for the offer's from-variant, so assert a lower bound.)
     expect(screen.getAllByText('analysis.gallery.builtIn').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('AnalysisSettingsPage first-daily consensus', () => {
+  let initialSettings: Parameters<typeof settingsStore.set>[0];
+  let initialRealtime: RealtimeSettings | undefined;
+
+  beforeAll(() => {
+    initialSettings = get(settingsStore);
+    initialRealtime = get(realtimeSettings);
+  });
+
+  afterEach(() => {
+    cleanup();
+    settingsStore.set(initialSettings);
+    (realtimeSettings as Writable<RealtimeSettings | undefined>).set(initialRealtime);
+  });
+
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    vi.mocked(modelsApi.fetchCatalog).mockResolvedValue({ catalog: [] });
+    vi.mocked(modelsApi.fetchInstalled).mockResolvedValue([]);
+    vi.mocked(modelsApi.fetchModelRegions).mockRejectedValue(new Error('no regions in test'));
+    (realtimeSettings as Writable<Record<string, unknown>>).set({
+      firstDailyConsensus: { enabled: true },
+    });
+    settingsStore.update(s => ({
+      ...s,
+      originalData: {
+        ...s.originalData,
+        realtime: {
+          firstDailyConsensus: { enabled: true },
+        },
+      },
+    }));
+  });
+
+  async function renderFiltersTab(): Promise<void> {
+    render(AnalysisSettingsPage);
+    await fireEvent.click(screen.getByRole('tab', { name: /analysis\.tabs\.filters/ }));
+  }
+
+  it.each(['bird', 'bat'])(
+    'preserves the other family when toggling %s consensus',
+    async family => {
+      const consensus = {
+        enabled: true,
+        batEnabled: true,
+        trustedModels: [],
+      };
+      (realtimeSettings as Writable<Record<string, unknown>>).set({
+        firstDailyConsensus: consensus,
+      });
+      await renderFiltersTab();
+      await fireEvent.click(
+        screen.getByRole('checkbox', {
+          name: `Require two models for a ${family} species' first detection of the day`,
+        })
+      );
+      expect(settingsActions.updateSection).toHaveBeenLastCalledWith('realtime', {
+        firstDailyConsensus: {
+          ...consensus,
+          ...(family === 'bird' ? { enabled: false } : { batEnabled: false }),
+        },
+      });
+    }
+  );
+
+  it('checks trusted models case-insensitively and removes one on uncheck', async () => {
+    vi.mocked(getAvailableModels).mockReturnValue([
+      { id: 'birdnet', name: 'Model A', category: 'bird' },
+      { id: 'birdnet_plus_v3.0', name: 'Model B', category: 'bird' },
+    ]);
+    try {
+      (realtimeSettings as Writable<Record<string, unknown>>).set({
+        firstDailyConsensus: {
+          enabled: true,
+          trustedModels: ['BirdNET_Plus_V3.0'],
+        },
+      });
+      await renderFiltersTab();
+      const group = screen.getByRole('group', { name: 'Models trusted without a second model' });
+      expect(within(group).getByRole('checkbox', { name: 'Model A' })).not.toBeChecked();
+      const trusted = within(group).getByRole('checkbox', { name: 'Model B' });
+      expect(trusted).toBeChecked();
+
+      await fireEvent.click(trusted);
+      expect(settingsActions.updateSection).toHaveBeenLastCalledWith('realtime', {
+        firstDailyConsensus: expect.objectContaining({ enabled: true, trustedModels: [] }),
+      });
+      await fireEvent.click(within(group).getByRole('checkbox', { name: 'Model A' }));
+      expect(settingsActions.updateSection).toHaveBeenLastCalledWith('realtime', {
+        firstDailyConsensus: expect.objectContaining({
+          trustedModels: ['BirdNET_Plus_V3.0', 'birdnet'],
+        }),
+      });
+    } finally {
+      vi.mocked(getAvailableModels).mockReturnValue([]);
+    }
   });
 });
 

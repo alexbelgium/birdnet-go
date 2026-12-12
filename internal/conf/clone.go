@@ -73,6 +73,8 @@ func CloneSettings(src *Settings) *Settings {
 	// Realtime.DaylightFilter.
 	dst.Realtime.DaylightFilter.Species = slices.Clone(src.Realtime.DaylightFilter.Species)
 
+	// Realtime.FirstDailyConsensus.
+	dst.Realtime.FirstDailyConsensus.TrustedModels = slices.Clone(src.Realtime.FirstDailyConsensus.TrustedModels)
 	// Realtime.ModelConsensus.
 	dst.Realtime.ModelConsensus.Rules = cloneModelConsensusRules(src.Realtime.ModelConsensus.Rules)
 
