@@ -1,61 +1,47 @@
 // species_consensus.go exposes the per-model species support, model-family and
 // taxonomic-class lookups used by the processor's first-daily-detection
 // consensus rule for both birds and bats. All of it is read-only queries over
-// data the orchestrator and the OpenFauna dataset already hold; nothing here
+// data the orchestrator and the genus taxonomy already hold; nothing here
 // participates in inference.
 package classifier
 
 import (
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/entities"
 	"github.com/tphakala/birdnet-go/internal/detection"
-	"github.com/tphakala/birdnet-go/internal/openfauna"
 )
 
-// avesClass is the OpenFauna taxonomic class name for birds.
+// avesClass is the genus taxonomy class name for birds.
 const avesClass = "Aves"
 
-// birdClassCache memoizes IsBirdSpecies verdicts by canonical species key.
-// openfauna.LookupMeta streams the whole embedded metadata set on an index miss,
-// so the same species must not pay for it twice. The key space is bounded by the
-// loaded models' label sets.
-//
-//nolint:gochecknoglobals // process-wide memo over immutable embedded data
-var birdClassCache sync.Map // canonical species key -> birdClassVerdict
-
-type birdClassVerdict struct {
-	isBird bool
-	known  bool
-}
-
 // IsBirdSpecies reports whether scientificName belongs to class Aves according to
-// the embedded OpenFauna metadata.
+// the embedded genus taxonomy.
 //
-// known is false when the taxon carries no metadata, which callers must treat as
+// known is false when the taxonomy does not list the taxon, which callers must treat as
 // "cannot be evaluated reliably" rather than as "not a bird": the bat classifier's
 // labels and Perch's non-species sound classes both land there, as does any
-// species OpenFauna has not catalogued.
+// species the taxonomy has not catalogued.
 func IsBirdSpecies(scientificName string) (isBird, known bool) {
 	key := canonicalSpeciesKey(scientificName)
 	if key == "" {
 		return false, false
 	}
-	if cached, loaded := birdClassCache.Load(key); loaded {
-		if v, isVerdict := cached.(birdClassVerdict); isVerdict {
-			return v.isBird, v.known
-		}
+	db, err := LoadTaxonomyDatabase()
+	if err != nil {
+		return false, false
 	}
-
-	meta, found := openfauna.LookupMeta(key)
-	v := birdClassVerdict{
-		isBird: found && strings.EqualFold(meta.Class, avesClass),
-		known:  found && meta.Class != "",
+	// Try the reported name first: the taxonomy lists some species only under the
+	// name the models use, not under its OpenFauna alias.
+	_, genus, found := db.LookupGenusByScientificName(detection.ExtractScientificName(scientificName))
+	if !found {
+		_, genus, found = db.LookupGenusByScientificName(key)
 	}
-	birdClassCache.Store(key, v)
-	return v.isBird, v.known
+	if !found || genus.Class == "" {
+		return false, false
+	}
+	return strings.EqualFold(genus.Class, avesClass), true
 }
 
 // IsBirdCapableModel reports whether a model classifies birds. It reuses the
@@ -74,7 +60,7 @@ func IsBirdCapableModel(modelID string) bool {
 // multi-taxa models bird confirmation also accepts, a bat model's label set is
 // exclusively bat species, so this is also a definitive "scientificName is a
 // bat species" signal: no taxonomy lookup can tell that apart from a species
-// OpenFauna simply has not catalogued (see IsBirdSpecies), but the model that
+// the taxonomy simply has not catalogued (see IsBirdSpecies), but the model that
 // produced the detection can.
 func IsBatCapableModel(modelID string) bool {
 	return resolveModelFamily(modelID) == entities.ModelTypeBat
