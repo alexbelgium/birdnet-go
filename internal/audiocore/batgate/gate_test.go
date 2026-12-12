@@ -279,3 +279,15 @@ func TestCheck_RejectsInsufficientSourceRate(t *testing.T) {
 		assert.NotEqual(t, ReasonSourceRateTooLow, v.Reason)
 	}
 }
+
+func TestCountResidualEvents_ExcludesBroadbandClicks(t *testing.T) {
+	t.Parallel()
+	// Three unexplained frames on top of a periodic interference template.
+	tmpl := []float64{10, 1, 1, 1, 1, 1, 1, 1}
+	env := []float64{10, 1, 1, 20, 20, 20, 1, 1}
+	click := []bool{false, false, false, true, true, true, false, false}
+	assert.Zero(t, countResidualEvents(env, tmpl, click, 0.001, 0.008, 8))
+	assert.Equal(t, minEventFrame, countResidualEvents(env, tmpl, nil, 0.001, 0.008, 8))
+	click[3] = false
+	assert.Equal(t, 1, countResidualEvents(env, tmpl, click, 0.001, 0.008, 8))
+}

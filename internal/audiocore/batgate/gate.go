@@ -189,14 +189,7 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int) Verdict {
 	// with the template's peak over its phase and the two next to it, so a pulse
 	// landing across a frame boundary is still explained.
 	tmpl := foldTemplate(env, hopSec, bestPeriod)
-	n := len(tmpl)
-	for f, x := range env {
-		ph := phaseOf(f, hopSec, bestPeriod, n)
-		ref := max(tmpl[(ph+n-1)%n], tmpl[ph], tmpl[(ph+1)%n])
-		if x-ref > limit && x > residualFactor*ref {
-			v.Residual++
-		}
-	}
+	v.Residual = countResidualEvents(env, tmpl, click, hopSec, bestPeriod, limit)
 	if v.Residual >= minEventFrame {
 		v.Reason = ReasonEventOverMains
 		return v
@@ -382,4 +375,22 @@ func nextPow2(n int) int {
 		p <<= 1
 	}
 	return p
+}
+
+// countResidualEvents counts unexplained non-click frames after mains folding.
+// A nil click mask means broadband classification was unavailable.
+func countResidualEvents(env, tmpl []float64, click []bool, hopSec, period, limit float64) int {
+	n := len(tmpl)
+	count := 0
+	for f, x := range env {
+		if click != nil && click[f] {
+			continue
+		}
+		ph := phaseOf(f, hopSec, period, n)
+		ref := max(tmpl[(ph+n-1)%n], tmpl[ph], tmpl[(ph+1)%n])
+		if x-ref > limit && x > residualFactor*ref {
+			count++
+		}
+	}
+	return count
 }
