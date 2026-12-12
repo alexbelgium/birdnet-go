@@ -14,6 +14,9 @@ import (
 	"github.com/tphakala/go-audio-dsp/stft"
 )
 
+// MinSourceRate is the minimum original capture rate accepted by the gate.
+const MinSourceRate = 96000
+
 const (
 	bandLowHz  = 15000.0 // lowest bat call energy considered: noctules call down to ~17 kHz, and a faint one needs the margin
 	bandHighHz = 90000.0 // upper edge, kept under the 96 kHz Nyquist of a 192 kHz source
@@ -67,7 +70,7 @@ const (
 // Gate reasons, as logged.
 const (
 	ReasonSourceRateUnknown = "source rate unknown"
-	ReasonSourceRateTooLow = "source rate below 192 kHz"
+	ReasonSourceRateTooLow = "source rate below 96 kHz"
 	ReasonAnalysisRateUnknown = "analysis rate unknown"
 	ReasonNoUltrasonicBand  = "no ultrasonic band"
 	ReasonWindowTooShort    = "window too short"
@@ -102,7 +105,7 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int) Verdict {
 	if sourceRate <= 0 {
 		return Verdict{Skip: true, Reason: ReasonSourceRateUnknown}
 	}
-	if sourceRate < 192000 {
+	if sourceRate < MinSourceRate {
 		return Verdict{Skip: true, Reason: ReasonSourceRateTooLow}
 	}
 	if sampleRate <= 0 {

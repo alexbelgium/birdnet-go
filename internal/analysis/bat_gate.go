@@ -18,7 +18,7 @@ const batGateSummaryEvery = 500
 // buffer, reused from window to window (a 3 s window at 256 kHz is 3 MB).
 type batGateStats struct {
 	checked, skipped, noEvent, clicksOnly, mainsOnly, invalidRate int
-	samples                                          []float32
+	samples                                                       []float32
 }
 
 // batGateSkips runs the pre-inference bat gate on one window and reports whether
@@ -31,21 +31,21 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 	}
 
 	sourceRate := 0
-	if cb, err := m.bufferMgr.CaptureBuffer(cfg.sourceID); err == nil {
-		sourceRate = cb.SampleRate()
+	if m.gateSourceRate != nil {
+		sourceRate = m.gateSourceRate(cfg.sourceID)
 	}
 	var v batgate.Verdict
-	if sourceRate < 192000 {
+	if sourceRate < batgate.MinSourceRate {
 		v = batgate.Check(nil, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz)
 	} else {
 		n := len(data) / conf.BytesPerSample
-	if cap(st.samples) < n {
-		st.samples = make([]float32, n)
-	}
-	samples := st.samples[:n]
-	if _, err := dsppcm.BytesToFloat32(samples, data); err != nil {
-		return false
-	}
+		if cap(st.samples) < n {
+			st.samples = make([]float32, n)
+		}
+		samples := st.samples[:n]
+		if _, err := dsppcm.BytesToFloat32(samples, data); err != nil {
+			return false
+		}
 
 		v = batgate.Check(samples, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz)
 	}

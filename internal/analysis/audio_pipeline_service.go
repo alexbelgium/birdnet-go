@@ -247,6 +247,19 @@ func (p *AudioPipelineService) Start(_ context.Context) error {
 	// Initialize the buffer manager using the engine's buffer manager.
 	quitChan := p.done // buffer manager uses this to know when to stop
 	p.bufferMgr = MustNewBufferManager(bn, p.engine.BufferManager(), quitChan, &p.wg)
+	p.bufferMgr.gateSourceRate = func(id string) int {
+		src, ok := p.engine.Registry().Get(id)
+		if !ok || src == nil {
+			return 0
+		}
+		if src.Type == audiocore.SourceTypeAudioCard {
+			return src.EffectiveSampleRate()
+		}
+		if src.SourceSampleRateEstimated {
+			return 0
+		}
+		return src.SourceSampleRate
+	}
 
 	// Inject the buffer manager and registry into the processor, then start
 	// its background goroutines. This order is critical: BufferMgr and Registry

@@ -3109,7 +3109,7 @@
         {/if}
         <div class="py-4">
           <p class="font-medium">Bat pre-filter gate</p>
-          <p class="text-sm">Select models to filter before inference. No selection disables the gate. Sources below 192 kHz or with unknown rates are rejected for selected models, even in dry run.</p>
+          <p class="text-sm">Select models to filter before inference. No selection disables the gate. Sources below 96 kHz or with unknown rates are rejected for selected models, even in dry run.</p>
           {#each getAvailableModels().filter(m => m.category === 'bat' && m.registryId) as model (model.id)}
             {@const id = model.registryId ?? ''}
             <ToggleField
