@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Próbaüzem (csak naplózás)",
-        "helpText": "Naplózza, mit hagyna ki a szűrő, de a kiválasztott modelleket továbbra is futtatja, így ellenőrizheti, mielőtt megbízna benne."
+        "helpText": "Naplózza, mit hagyna ki a szűrő, de a kiválasztott modelleket továbbra is futtatja, így ellenőrizheti, mielőtt megbízna benne. A 96 kHz alatti vagy ismeretlen mintavételezésű források továbbra is blokkolva maradnak."
       },
       "batFalsePositiveFilter": {
         "label": "Denevér hamis pozitív szűrő",

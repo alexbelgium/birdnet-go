@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Testmodus (alleen logboek)",
-        "helpText": "Legt vast wat het filter zou overslaan, maar laat de geselecteerde modellen toch draaien, zodat u het kunt controleren voordat u erop vertrouwt."
+        "helpText": "Legt vast wat het filter zou overslaan, maar laat de geselecteerde modellen toch draaien, zodat u het kunt controleren voordat u erop vertrouwt. Bronnen onder 96 kHz of met onbekende samplefrequentie blijven geblokkeerd."
       },
       "batFalsePositiveFilter": {
         "label": "Vleermuis vals-positief filter",

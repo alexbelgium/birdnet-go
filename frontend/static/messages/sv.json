@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Testläge (endast logg)",
-        "helpText": "Loggar vad filtret skulle hoppa över men kör ändå de valda modellerna, så att du kan kontrollera det innan du förlitar dig på det."
+        "helpText": "Loggar vad filtret skulle hoppa över men kör ändå de valda modellerna, så att du kan kontrollera det innan du förlitar dig på det. Källor under 96 kHz eller med okänd samplingsfrekvens förblir blockerade."
       },
       "batFalsePositiveFilter": {
         "label": "Fladdermus falskt-positiv filter",

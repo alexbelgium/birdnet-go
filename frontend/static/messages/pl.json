@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Tryb testowy (tylko dziennik)",
-        "helpText": "Zapisuje w dzienniku, co filtr by pominął, ale nadal uruchamia wybrane modele, aby można było go sprawdzić, zanim się na nim polega."
+        "helpText": "Zapisuje w dzienniku, co filtr by pominął, ale nadal uruchamia wybrane modele, aby można było go sprawdzić, zanim się na nim polega. Źródła poniżej 96 kHz lub o nieznanej częstotliwości próbkowania pozostają zablokowane."
       },
       "batFalsePositiveFilter": {
         "label": "Filtr fałszywie pozytywnych nietoperzy",

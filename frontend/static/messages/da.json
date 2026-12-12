@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Testtilstand (kun log)",
-        "helpText": "Logger, hvad filteret ville springe over, men kører stadig de valgte modeller, så du kan kontrollere det, før du stoler på det."
+        "helpText": "Logger, hvad filteret ville springe over, men kører stadig de valgte modeller, så du kan kontrollere det, før du stoler på det. Kilder under 96 kHz eller med ukendt samplingsfrekvens forbliver blokeret."
       },
       "batFalsePositiveFilter": {
         "label": "Flagermus falsk-positiv filter",

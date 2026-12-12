@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Dry Run (Log Only)",
-        "helpText": "Logs what the gate would skip but still runs the selected models, so you can check it before relying on it."
+        "helpText": "Logs what the gate would skip but still runs the selected models, so you can check it before relying on it. Sources below 96 kHz or of unknown sample rate stay blocked."
       },
       "batFalsePositiveFilter": {
         "label": "Bat False Positive Filter",

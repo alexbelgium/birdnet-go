@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Modo de teste (apenas registo)",
-        "helpText": "Regista o que o filtro ignoraria, mas executa na mesma os modelos selecionados, para que o possa verificar antes de confiar nele."
+        "helpText": "Regista o que o filtro ignoraria, mas executa na mesma os modelos selecionados, para que o possa verificar antes de confiar nele. As fontes abaixo de 96 kHz ou com taxa de amostragem desconhecida continuam bloqueadas."
       },
       "batFalsePositiveFilter": {
         "label": "Filtro de falsos positivos de morcegos",

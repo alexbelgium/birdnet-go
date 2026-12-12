@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Modalità di prova (solo registro)",
-        "helpText": "Registra ciò che il filtro salterebbe ma esegue comunque i modelli selezionati, così puoi verificarlo prima di farvi affidamento."
+        "helpText": "Registra ciò che il filtro salterebbe ma esegue comunque i modelli selezionati, così puoi verificarlo prima di farvi affidamento. Le sorgenti sotto i 96 kHz o con frequenza di campionamento sconosciuta restano bloccate."
       },
       "batFalsePositiveFilter": {
         "label": "Filtro falsi positivi pipistrelli",

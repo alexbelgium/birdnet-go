@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Modo de prueba (solo registro)",
-        "helpText": "Registra lo que el filtro omitiría, pero ejecuta igualmente los modelos seleccionados, para que pueda comprobarlo antes de confiar en él."
+        "helpText": "Registra lo que el filtro omitiría, pero ejecuta igualmente los modelos seleccionados, para que pueda comprobarlo antes de confiar en él. Las fuentes por debajo de 96 kHz o de frecuencia de muestreo desconocida siguen bloqueadas."
       },
       "batFalsePositiveFilter": {
         "label": "Filtro de falsos positivos de murciélagos",

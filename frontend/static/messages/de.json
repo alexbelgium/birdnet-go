@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Testlauf (nur Protokoll)",
-        "helpText": "Protokolliert, was der Filter überspringen würde, führt die ausgewählten Modelle aber trotzdem aus, damit Sie ihn prüfen können, bevor Sie sich auf ihn verlassen."
+        "helpText": "Protokolliert, was der Filter überspringen würde, führt die ausgewählten Modelle aber trotzdem aus, damit Sie ihn prüfen können, bevor Sie sich auf ihn verlassen. Quellen unter 96 kHz oder mit unbekannter Abtastrate bleiben blockiert."
       },
       "batFalsePositiveFilter": {
         "label": "Fledermaus-Falsch-Positiv-Filter",

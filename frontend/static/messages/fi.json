@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Testitila (vain loki)",
-        "helpText": "Kirjaa lokiin, mitä suodatin ohittaisi, mutta ajaa valitut mallit silti, jotta voit tarkistaa sen toiminnan ennen kuin luotat siihen."
+        "helpText": "Kirjaa lokiin, mitä suodatin ohittaisi, mutta ajaa valitut mallit silti, jotta voit tarkistaa sen toiminnan ennen kuin luotat siihen. Lähteet, joiden näytteenottotaajuus on alle 96 kHz tai tuntematon, pysyvät estettyinä."
       },
       "batFalsePositiveFilter": {
         "label": "Lepakon väärien positiivisten suodatin",

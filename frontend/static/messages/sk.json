@@ -5885,7 +5885,7 @@
       },
       "batGateDryRun": {
         "label": "Skúšobný režim (iba protokol)",
-        "helpText": "Zaznamená, čo by filter preskočil, ale vybrané modely aj tak spustí, aby ste ho mohli overiť skôr, než sa naň spoľahnete."
+        "helpText": "Zaznamená, čo by filter preskočil, ale vybrané modely aj tak spustí, aby ste ho mohli overiť skôr, než sa naň spoľahnete. Zdroje pod 96 kHz alebo s neznámou vzorkovacou frekvenciou zostávajú blokované."
       },
       "batFalsePositiveFilter": {
         "label": "Filter falošne pozitívnych netopierov",
