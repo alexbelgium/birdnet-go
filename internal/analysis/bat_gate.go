@@ -42,7 +42,7 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 	}
 	var v batgate.Verdict
 	if sourceRate < batgate.MinSourceRate {
-		v = batgate.Check(nil, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz)
+		v = batgate.Check(nil, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz, batgate.Sensitivity(gateCfg.Sensitivity))
 	} else {
 		n := len(data) / conf.BytesPerSample
 		if cap(st.samples) < n {
@@ -53,7 +53,7 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 			return false
 		}
 
-		v = batgate.Check(samples, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz)
+		v = batgate.Check(samples, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz, batgate.Sensitivity(gateCfg.Sensitivity))
 	}
 	invalidRate := v.Reason == batgate.ReasonSourceRateUnknown || v.Reason == batgate.ReasonSourceRateTooLow
 	// An unusable rate blocks every window, even in dry run: say so once, and
@@ -99,6 +99,7 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 			logger.String("source_id", cfg.sourceID),
 			logger.String("model_id", cfg.modelID),
 			logger.Bool("dry_run", gateCfg.DryRun),
+			logger.String("sensitivity", gateCfg.Sensitivity),
 			logger.Int("checked", st.checked),
 			logger.Int("skipped", st.skipped),
 			logger.Int("no_event", st.noEvent),

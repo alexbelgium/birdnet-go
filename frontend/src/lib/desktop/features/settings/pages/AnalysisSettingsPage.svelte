@@ -611,6 +611,7 @@
       batGate: store.originalData.bat?.gate?.models ?? [],
       batGateDryRun: store.originalData.bat?.gate?.dryRun ?? false,
       batGateMainsHz: store.originalData.bat?.gate?.mainsHz ?? 50,
+      batGateSensitivity: batGateLevel(store.originalData.bat?.gate?.sensitivity),
       batFPFilter: store.originalData.bat?.falsePositiveFilter?.level ?? 0,
       bsgBatStepFrames: hasBsgBatModel ? savedBsgBatStepFrames : undefined,
     },
@@ -621,6 +622,7 @@
       batGate: bat.gate?.models ?? [],
       batGateDryRun: bat.gate?.dryRun ?? false,
       batGateMainsHz: bat.gate?.mainsHz ?? 50,
+      batGateSensitivity: batGateLevel(bat.gate?.sensitivity),
       batFPFilter: batFPLevel,
       bsgBatStepFrames: hasBsgBatModel ? bsgBatStepFrames : undefined,
     },
@@ -1566,12 +1568,29 @@
     });
   }
 
-  function updateBatGate(patch: { models?: string[]; dryRun?: boolean; mainsHz?: number }) {
+  // The backend reads any other value as normal.
+  function batGateLevel(value: string | undefined): string {
+    return value === 'high' || value === 'low' ? value : 'normal';
+  }
+
+  const batGateSensitivityOptions: SelectOption[] = $derived([
+    { value: 'high', label: t('analysis.detection.batGateSensitivity.options.high') },
+    { value: 'normal', label: t('analysis.detection.batGateSensitivity.options.normal') },
+    { value: 'low', label: t('analysis.detection.batGateSensitivity.options.low') },
+  ]);
+
+  function updateBatGate(patch: {
+    models?: string[];
+    dryRun?: boolean;
+    mainsHz?: number;
+    sensitivity?: string;
+  }) {
     settingsActions.updateSection('bat', {
       gate: {
         models: bat.gate?.models ?? [],
         dryRun: bat.gate?.dryRun ?? false,
         mainsHz: bat.gate?.mainsHz ?? 50,
+        sensitivity: batGateLevel(bat.gate?.sensitivity),
         ...patch,
       },
     });
@@ -3126,6 +3145,19 @@
                 })}
             />
           {/each}
+          <div class="py-4 pl-6">
+            <SelectDropdown
+              options={batGateSensitivityOptions}
+              value={batGateLevel(bat.gate?.sensitivity)}
+              label={t('analysis.detection.batGateSensitivity.label')}
+              helpText={t('analysis.detection.batGateSensitivity.helpText')}
+              disabled={store.isLoading || store.isSaving}
+              variant="select"
+              size="md"
+              groupBy={false}
+              onChange={value => updateBatGate({ sensitivity: firstValue(value) })}
+            />
+          </div>
           <ToggleField
             className="py-4 pl-6"
             value={bat.gate?.dryRun ?? false}

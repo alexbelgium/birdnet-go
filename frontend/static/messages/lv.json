@@ -5874,6 +5874,15 @@
         "label": "Filtrs pirms analīzes",
         "helpText": "Pārbauda katru audio logu pirms atlasīto modeļu palaišanas un izlaiž to, ja tajā nav sikspārņiem līdzīgas ultraskaņas, ir tikai klikšķi vai tikai elektrotīkla traucējumi. Tas taupa procesoru un samazina kļūdainas noteikšanas, taču ļoti vāju saucienu var palaist garām. Ja nav atlasīts neviens modelis, filtrs ir izslēgts. Atlasītie modeļi nekad netiek palaisti avotiem zem 96 kHz vai ar nezināmu iztveršanas frekvenci, arī izmēģinājuma režīmā ne."
       },
+      "batGateSensitivity": {
+        "label": "Filtra jutība",
+        "helpText": "Augsta saglabā arī vājākus saucienus, bet izlaiž mazāk logu. Zema izlaiž vairāk logu, tādējādi vairāk taupot procesoru un bloķējot vairāk kļūdainu noteikšanu, bet vāji un ļoti īsi saucieni tiek palaisti garām.",
+        "options": {
+          "high": "Augsta",
+          "normal": "Normāla",
+          "low": "Zema"
+        }
+      },
       "batGateDryRun": {
         "label": "Izmēģinājuma režīms (tikai žurnāls)",
         "helpText": "Reģistrē, ko filtrs izlaistu, bet atlasītos modeļus tomēr palaiž, lai varat to pārbaudīt, pirms uz to paļaujaties."

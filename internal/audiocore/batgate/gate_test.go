@@ -98,7 +98,7 @@ func irregular(count int) []int {
 
 func TestCheck_NoiseOnlyIsSkipped(t *testing.T) {
 	t.Parallel()
-	v := Check(noiseWindow(t), testRate, testSourceRate, 50)
+	v := Check(noiseWindow(t), testRate, testSourceRate, 50, SensitivityNormal)
 	assert.True(t, v.Skip)
 	assert.Equal(t, ReasonNoEvent, v.Reason)
 }
@@ -107,7 +107,7 @@ func TestCheck_BroadbandClicksOnlyAreSkipped(t *testing.T) {
 	t.Parallel()
 	s := noiseWindow(t)
 	addClicks(s, 20)
-	v := Check(s, testRate, testSourceRate, 50)
+	v := Check(s, testRate, testSourceRate, 50, SensitivityNormal)
 	assert.True(t, v.Skip, "a window of broadband impulses must be skipped: %+v", v)
 	assert.Equal(t, ReasonClicksOnly, v.Reason)
 	assert.GreaterOrEqual(t, v.Events, minEventFrame)
@@ -148,7 +148,7 @@ func TestCheck_BatCallsPass(t *testing.T) {
 			if tc.clipAt > 0 {
 				clip(s, tc.clipAt)
 			}
-			v := Check(s, testRate, testSourceRate, 50)
+			v := Check(s, testRate, testSourceRate, 50, SensitivityNormal)
 			assert.False(t, v.Skip, "bat calls must reach the models: %+v", v)
 			assert.Equal(t, 0, v.Clicks, "no bat call frame may be taken for a broadband click: %+v", v)
 		})
@@ -168,7 +168,7 @@ func TestCheck_HarmonicStackPasses(t *testing.T) {
 		for c := range 3 {
 			addHarmonicCall(s, m.rate, 2000+c*m.window/3, 0.004, 17500, 5, 0.3, 0.7)
 		}
-		v := Check(s, m.rate, testSourceRate, 50)
+		v := Check(s, m.rate, testSourceRate, 50, SensitivityNormal)
 		assert.False(t, v.Skip, "harmonic calls must reach the models at %d Hz: %+v", m.rate, v)
 		assert.Equal(t, 0, v.Clicks, "rate %d: %+v", m.rate, v)
 	}
@@ -184,7 +184,7 @@ func TestCheck_LoneShortBatClickAmongClicksPasses(t *testing.T) {
 	for i := range 2560 {
 		s[120000+i] += float32(0.9 * math.Sin(2*math.Pi*500*float64(i)/testRate))
 	}
-	v := Check(s, testRate, testSourceRate, 50)
+	v := Check(s, testRate, testSourceRate, 50, SensitivityNormal)
 	assert.True(t, v.Skip, "%+v", v)
 	assert.Equal(t, ReasonClicksOnly, v.Reason)
 	assert.Equal(t, v.Events, v.Clicks, "%+v", v)
@@ -193,7 +193,7 @@ func TestCheck_LoneShortBatClickAmongClicksPasses(t *testing.T) {
 	// minEventFrame events once the impulses are set aside; it is tonal, so
 	// the window still reaches the models.
 	addSweep(s, 70001, 0.00018, 46000, 44000, 0.3)
-	v = Check(s, testRate, testSourceRate, 50)
+	v = Check(s, testRate, testSourceRate, 50, SensitivityNormal)
 	assert.False(t, v.Skip, "a lone bat click among clicks must reach the models: %+v", v)
 	assert.Equal(t, ReasonTonalEvent, v.Reason)
 }
@@ -207,7 +207,7 @@ func TestCheck_SingleFrameBatClicksAmongBroadbandClicksPass(t *testing.T) {
 	for _, at := range []int{9000, 61000, 117000} {
 		addSweep(s, at, 0.0008, 46000, 44000, 0.3)
 	}
-	v := Check(s, testRate, testSourceRate, 50)
+	v := Check(s, testRate, testSourceRate, 50, SensitivityNormal)
 	assert.False(t, v.Skip, "bat clicks mixed with broadband clicks must reach the models: %+v", v)
 	assert.Positive(t, v.Clicks)
 }
@@ -218,7 +218,7 @@ func TestCheck_NarrowBandKeepsClicksAsEvents(t *testing.T) {
 	// from a sweep, so the click test is off and impulses still count.
 	s := noiseWindow(t)
 	addClicks(s, 20)
-	v := Check(s, testRate, 96000, 50)
+	v := Check(s, testRate, 96000, 50, SensitivityNormal)
 	assert.Equal(t, 0, v.Clicks)
 	assert.GreaterOrEqual(t, v.Events, minEventFrame)
 	assert.False(t, v.Skip, "%+v", v)
@@ -259,7 +259,7 @@ func TestCheck_ClippedShortCallsPassAfterResampling(t *testing.T) {
 		s := make([]float32, len(out)/2)
 		_, err = dsppcm.BytesToFloat32(s, out)
 		require.NoError(t, err)
-		v := Check(s, rate, src, 50)
+		v := Check(s, rate, src, 50, SensitivityNormal)
 		assert.False(t, v.Skip, "clipped calls must reach the models at %d Hz: %+v", rate, v)
 		assert.GreaterOrEqual(t, v.Events-v.Clicks, minEventFrame, "at %d Hz: %+v", rate, v)
 	}
@@ -268,7 +268,7 @@ func TestCheck_ClippedShortCallsPassAfterResampling(t *testing.T) {
 func TestCheck_RejectsInsufficientSourceRate(t *testing.T) {
 	t.Parallel()
 	for _, rate := range []int{0, 48000, 95999} {
-		v := Check(nil, 256000, rate, 50)
+		v := Check(nil, 256000, rate, 50, SensitivityNormal)
 		assert.True(t, v.Skip, "source rate %d", rate)
 		if rate == 0 {
 			assert.Equal(t, ReasonSourceRateUnknown, v.Reason)
@@ -277,7 +277,7 @@ func TestCheck_RejectsInsufficientSourceRate(t *testing.T) {
 		}
 	}
 	for _, rate := range []int{96000, 192000} {
-		v := Check(noiseWindow(t), testRate, rate, 50)
+		v := Check(noiseWindow(t), testRate, rate, 50, SensitivityNormal)
 		assert.NotEqual(t, ReasonSourceRateTooLow, v.Reason)
 	}
 }
@@ -304,7 +304,7 @@ func TestCountResidualEvents_ExcludesBroadbandClicks(t *testing.T) {
 	const hopSec, period = 1.0 / 1024, 8.0 / 1024 // exact in binary, so phases do not round
 	check := func(click []bool, want int, wantTonal bool) {
 		t.Helper()
-		got, tonal := countResidualEvents(bands, click, flat, hopSec, period, eventFactor)
+		got, tonal := countResidualEvents(bands, click, flat, hopSec, period, eventFactorNormal)
 		assert.Equal(t, want, got)
 		assert.Equal(t, wantTonal, tonal)
 	}
@@ -333,7 +333,7 @@ func TestCheck_MainsPulses(t *testing.T) {
 	for _, hz := range []float64{49.97, 50, 50.08, 60.03} {
 		s := noiseWindow(t)
 		addMainsPulses(s, hz)
-		v := Check(s, testRate, testSourceRate, int(math.Round(hz)))
+		v := Check(s, testRate, testSourceRate, int(math.Round(hz)), SensitivityNormal)
 		assert.True(t, v.Skip, "pulses locked to %g Hz are interference: %+v", hz, v)
 		assert.Equal(t, ReasonMainsOnly, v.Reason)
 
@@ -341,7 +341,7 @@ func TestCheck_MainsPulses(t *testing.T) {
 		for _, p := range []int{5, 14} {
 			addSweep(s, 100+int(float64(p)*testRate/hz), 0.004, 59000, 43000, 0.05)
 		}
-		v = Check(s, testRate, testSourceRate, int(math.Round(hz)))
+		v = Check(s, testRate, testSourceRate, int(math.Round(hz)), SensitivityNormal)
 		assert.False(t, v.Skip, "calls under %g Hz pulses must reach the models: %+v", hz, v)
 		assert.Equal(t, ReasonEventOverMains, v.Reason)
 	}
@@ -354,9 +354,9 @@ func TestCheck_HorseshoeCallsNeedAFastSource(t *testing.T) {
 	for _, at := range irregular(3) {
 		addSweep(s, at, 0.02, 110500, 109500, 0.1)
 	}
-	assert.False(t, Check(s, testRate, 256000, 50).Skip)
-	assert.False(t, Check(s, testRate, 384000, 50).Skip)
-	assert.True(t, Check(s, testRate, testSourceRate, 50).Skip, "above the Nyquist of a 192 kHz source")
+	assert.False(t, Check(s, testRate, 256000, 50, SensitivityNormal).Skip)
+	assert.False(t, Check(s, testRate, 384000, 50, SensitivityNormal).Skip)
+	assert.True(t, Check(s, testRate, testSourceRate, 50, SensitivityNormal).Skip, "above the Nyquist of a 192 kHz source")
 }
 
 func TestCheck_NoiseIsSkippedAtEveryRate(t *testing.T) {
@@ -368,7 +368,7 @@ func TestCheck_NoiseIsSkippedAtEveryRate(t *testing.T) {
 			for i := range s {
 				s[i] = float32(0.001 * r.NormFloat64())
 			}
-			v := Check(s, testRate, src, 50)
+			v := Check(s, testRate, src, 50, SensitivityNormal)
 			assert.True(t, v.Skip, "source %d seed %d: %+v", src, seed, v)
 		}
 	}
@@ -383,7 +383,7 @@ func TestCheck_WeakRecordedCallPasses(t *testing.T) {
 	_, err = dsppcm.BytesToFloat32(s, pcm)
 	require.NoError(t, err)
 	for off := 0; off+testWindow <= len(s); off += 73 {
-		v := Check(s[off:off+testWindow], testRate, testSourceRate, 50)
+		v := Check(s[off:off+testWindow], testRate, testSourceRate, 50, SensitivityNormal)
 		assert.False(t, v.Skip, "offset %d: %+v", off, v)
 	}
 }
@@ -417,10 +417,10 @@ func TestCheck_UpperBandOnlyRescues(t *testing.T) {
 			t.Parallel()
 			s := noiseWindow(t)
 			add(s)
-			slow := Check(s, testRate, testSourceRate, 50)
+			slow := Check(s, testRate, testSourceRate, 50, SensitivityNormal)
 			assert.False(t, slow.Skip, "%+v", slow)
 			for _, src := range []int{256000, 384000} {
-				v := Check(s, testRate, src, 50)
+				v := Check(s, testRate, src, 50, SensitivityNormal)
 				assert.False(t, v.Skip, "source %d: %+v", src, v)
 			}
 		})
@@ -431,7 +431,60 @@ func TestCheck_BroadbandClicksAreSkippedWithUpperBand(t *testing.T) {
 	t.Parallel()
 	s := noiseWindow(t)
 	addClicks(s, 20)
-	v := Check(s, testRate, 384000, 50)
+	v := Check(s, testRate, 384000, 50, SensitivityNormal)
 	assert.True(t, v.Skip, "%+v", v)
 	assert.Equal(t, ReasonClicksOnly, v.Reason)
+}
+
+func TestCheck_Sensitivity(t *testing.T) {
+	t.Parallel()
+	check := func(s []float32, sens Sensitivity) Verdict {
+		return Check(s, testRate, testSourceRate, 50, sens)
+	}
+	// Faint 5 ms calls: too faint for normal, seen at high sensitivity.
+	faint := noiseWindow(t)
+	for _, at := range irregular(4) {
+		addSweep(faint, at, 0.005, 48000, 43000, 0.0012)
+	}
+	assert.False(t, check(faint, SensitivityHigh).Skip)
+	assert.True(t, check(faint, SensitivityNormal).Skip)
+	assert.True(t, check(faint, SensitivityLow).Skip)
+
+	// One very short click: the tonal rescue of the normal level, off at low.
+	short := noiseWindow(t)
+	addSweep(short, 70000, 0.00018, 46000, 44000, 0.3)
+	assert.False(t, check(short, SensitivityHigh).Skip)
+	assert.False(t, check(short, SensitivityNormal).Skip)
+	assert.True(t, check(short, SensitivityLow).Skip)
+
+	// Clear calls pass at every level, and an unset or unknown level is normal.
+	clear := noiseWindow(t)
+	for _, at := range irregular(4) {
+		addSweep(clear, at, 0.005, 75000, 45000, 0.3)
+	}
+	for _, sens := range []Sensitivity{SensitivityHigh, SensitivityNormal, SensitivityLow} {
+		assert.False(t, check(clear, sens).Skip, "%s", sens)
+	}
+	for _, s := range [][]float32{faint, short, clear} {
+		assert.Equal(t, check(s, SensitivityNormal), check(s, ""))
+		assert.Equal(t, check(s, SensitivityNormal), check(s, "other"))
+	}
+}
+
+func TestCheck_NoiseIsSkippedAtHighSensitivity(t *testing.T) {
+	t.Parallel()
+	for _, src := range []int{96000, 192000, 384000} {
+		skipped := 0
+		for seed := range uint64(20) {
+			r := rand.New(rand.NewPCG(seed, 8))
+			s := make([]float32, testWindow)
+			for i := range s {
+				s[i] = float32(0.001 * r.NormFloat64())
+			}
+			if Check(s, testRate, src, 50, SensitivityHigh).Skip {
+				skipped++
+			}
+		}
+		assert.Equal(t, 20, skipped, "source %d", src)
+	}
 }

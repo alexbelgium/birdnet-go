@@ -5874,6 +5874,15 @@
         "label": "Forfilter før analyse",
         "helpText": "Kontrollerer hvert lydvindu før de valgte modellene kjøres, og hopper over det når det ikke inneholder flaggermuslignende ultralyd, bare klikk eller bare nettstøy. Det sparer CPU og unngår falske positiver, men et svært svakt rop kan bli oversett. Når ingen modell er valgt, er filteret av. Valgte modeller kjøres aldri på kilder under 96 kHz eller med ukjent samplingsfrekvens, heller ikke i testmodus."
       },
+      "batGateSensitivity": {
+        "label": "Filterets følsomhet",
+        "helpText": "Høy beholder svakere rop, men hopper over færre vinduer. Lav hopper over flere vinduer, noe som sparer mer CPU og blokkerer flere falske positiver, men overser svake og svært korte rop.",
+        "options": {
+          "high": "Høy",
+          "normal": "Normal",
+          "low": "Lav"
+        }
+      },
       "batGateDryRun": {
         "label": "Testmodus (kun logg)",
         "helpText": "Logger hva filteret ville hoppet over, men kjører fortsatt de valgte modellene, slik at du kan kontrollere det før du stoler på det."

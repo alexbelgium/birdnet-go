@@ -5874,6 +5874,15 @@
         "label": "Filtro prévio à análise",
         "helpText": "Verifica cada janela de áudio antes de executar os modelos selecionados e ignora-a quando não contém ultrassons semelhantes aos de um morcego, apenas cliques ou apenas interferência da rede elétrica. Poupa CPU e evita falsos positivos, mas um chamamento muito fraco pode ser perdido. Sem nenhum modelo selecionado, o filtro está desativado. Os modelos selecionados nunca são executados em fontes abaixo de 96 kHz ou com taxa de amostragem desconhecida, nem mesmo no modo de teste."
       },
+      "batGateSensitivity": {
+        "label": "Sensibilidade do filtro",
+        "helpText": "Alta mantém chamamentos mais fracos, mas ignora menos janelas. Baixa ignora mais janelas, o que poupa mais CPU e bloqueia mais falsos positivos, mas perde os chamamentos fracos e muito curtos.",
+        "options": {
+          "high": "Alta",
+          "normal": "Normal",
+          "low": "Baixa"
+        }
+      },
       "batGateDryRun": {
         "label": "Modo de teste (apenas registo)",
         "helpText": "Regista o que o filtro ignoraria, mas executa na mesma os modelos selecionados, para que o possa verificar antes de confiar nele."

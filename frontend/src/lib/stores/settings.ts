@@ -163,6 +163,7 @@ export interface BatSettings {
     models?: string[];
     dryRun?: boolean;
     mainsHz?: number;
+    sensitivity?: string;
   };
 }
 

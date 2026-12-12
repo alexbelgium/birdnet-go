@@ -5874,6 +5874,15 @@
         "label": "Voorfilter vóór analyse",
         "helpText": "Controleert elk audiovenster voordat de geselecteerde modellen draaien en slaat het over als het geen vleermuisachtig ultrageluid bevat, alleen klikken of alleen netstoring. Dit bespaart CPU en voorkomt fout-positieven, maar een zeer zwakke roep kan worden gemist. Als er geen model is geselecteerd, staat het filter uit. Geselecteerde modellen draaien nooit op bronnen onder 96 kHz of met onbekende samplefrequentie, ook niet in de testmodus."
       },
+      "batGateSensitivity": {
+        "label": "Gevoeligheid van het filter",
+        "helpText": "Hoog behoudt zwakkere roepen maar slaat minder vensters over. Laag slaat meer vensters over, wat meer CPU bespaart en meer fout-positieven blokkeert, maar mist zwakke en zeer korte roepen.",
+        "options": {
+          "high": "Hoog",
+          "normal": "Normaal",
+          "low": "Laag"
+        }
+      },
       "batGateDryRun": {
         "label": "Testmodus (alleen logboek)",
         "helpText": "Legt vast wat het filter zou overslaan, maar laat de geselecteerde modellen toch draaien, zodat u het kunt controleren voordat u erop vertrouwt."

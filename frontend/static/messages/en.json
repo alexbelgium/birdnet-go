@@ -5874,6 +5874,15 @@
         "label": "Pre-Inference Gate",
         "helpText": "Checks each audio window before the selected models run and skips it when it holds no bat-like ultrasonic sound, only clicks or only mains interference. This saves CPU and avoids false positives, but a very faint call can be missed. With no model selected, the gate is off. Selected models never run on sources below 96 kHz or of unknown sample rate, even in dry run."
       },
+      "batGateSensitivity": {
+        "label": "Gate Sensitivity",
+        "helpText": "High keeps fainter calls but skips fewer windows. Low skips more windows, which saves more CPU and blocks more false positives, but misses faint and very short calls.",
+        "options": {
+          "high": "High",
+          "normal": "Normal",
+          "low": "Low"
+        }
+      },
       "batGateDryRun": {
         "label": "Dry Run (Log Only)",
         "helpText": "Logs what the gate would skip but still runs the selected models, so you can check it before relying on it."

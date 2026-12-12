@@ -5874,6 +5874,15 @@
         "label": "Filter pred analýzou",
         "helpText": "Skontroluje každé zvukové okno pred spustením vybraných modelov a preskočí ho, ak neobsahuje ultrazvuk podobný netopierom, iba cvaknutia alebo iba rušenie z elektrickej siete. Šetrí CPU a obmedzuje falošné detekcie, veľmi slabé volanie však môže uniknúť. Ak nie je vybraný žiadny model, filter je vypnutý. Vybrané modely sa nikdy nespustia na zdrojoch pod 96 kHz alebo s neznámou vzorkovacou frekvenciou, ani v skúšobnom režime."
       },
+      "batGateSensitivity": {
+        "label": "Citlivosť filtra",
+        "helpText": "Vysoká zachová aj slabšie volania, ale preskočí menej okien. Nízka preskočí viac okien, čím ušetrí viac CPU a zablokuje viac falošných detekcií, slabé a veľmi krátke volania však uniknú.",
+        "options": {
+          "high": "Vysoká",
+          "normal": "Normálna",
+          "low": "Nízka"
+        }
+      },
       "batGateDryRun": {
         "label": "Skúšobný režim (iba protokol)",
         "helpText": "Zaznamená, čo by filter preskočil, ale vybrané modely aj tak spustí, aby ste ho mohli overiť skôr, než sa naň spoľahnete."

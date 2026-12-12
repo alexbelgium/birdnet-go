@@ -5874,6 +5874,15 @@
         "label": "Filtre préalable à l'analyse",
         "helpText": "Vérifie chaque fenêtre audio avant d'exécuter les modèles sélectionnés et l'ignore lorsqu'elle ne contient aucun ultrason évoquant une chauve-souris, uniquement des clics ou uniquement des parasites du secteur. Cela économise le processeur et évite des faux positifs, mais un cri très faible peut être manqué. Si aucun modèle n'est sélectionné, le filtre est désactivé. Les modèles sélectionnés ne s'exécutent jamais sur les sources de moins de 96 kHz ou de fréquence d'échantillonnage inconnue, même en mode test."
       },
+      "batGateSensitivity": {
+        "label": "Sensibilité du filtre",
+        "helpText": "Élevée conserve des cris plus faibles mais ignore moins de fenêtres. Faible ignore plus de fenêtres, ce qui économise davantage le processeur et bloque plus de faux positifs, mais manque les cris faibles ou très courts.",
+        "options": {
+          "high": "Élevée",
+          "normal": "Normale",
+          "low": "Faible"
+        }
+      },
       "batGateDryRun": {
         "label": "Mode test (journal uniquement)",
         "helpText": "Consigne ce que le filtre ignorerait mais exécute quand même les modèles sélectionnés, pour pouvoir le vérifier avant de s'y fier."

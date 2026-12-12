@@ -29,8 +29,13 @@ const (
 	upperBandHz = 15000.0
 	upperHighHz = 150000.0
 
-	eventFactor   = 8.0 // a frame is an event when a sub-band exceeds this many times its window median (~9 dB)
-	minEventFrame = 3   // event frames needed (a 2 ms call spans about 3 frames)
+	// A frame is an event when a sub-band exceeds this many times its window
+	// median, by sensitivity.
+	eventFactorHigh   = 6.0  // ~8 dB
+	eventFactorNormal = 8.0  // ~9 dB
+	eventFactorLow    = 12.0 // ~11 dB
+
+	minEventFrame = 3 // event frames needed (a 2 ms call spans about 3 frames)
 
 	// An event frame is a broadband click, and does not count, when it is an
 	// impulse spread evenly over the whole band: every sub-band at least
@@ -49,7 +54,7 @@ const (
 	// clicks leave fewer than minEventFrame events, the window still passes if
 	// one of the events left is tonal (flatness under tonalMaxFlatness): a
 	// lone bat click or very short call among rain or crackle reaches the
-	// models. The same holds in a quiet window, where a faint call may raise
+	// models (not at low sensitivity). The same holds in a quiet window, where a faint call may raise
 	// only one or two frames over the noise: noise frames are never that tonal
 	// (white noise stays above 0.25), the peak of a faint call is (0.08 to 0.14
 	// for the weak Eptesicus recording of the ultrasonic package).
@@ -95,6 +100,29 @@ const (
 	ReasonMainsOnly           = "mains-locked noise only"
 )
 
+// Sensitivity is how easily a window reaches the models. Any value other than
+// SensitivityHigh and SensitivityLow means SensitivityNormal.
+type Sensitivity string
+
+const (
+	SensitivityHigh   Sensitivity = "high"   // keeps fainter calls, skips fewer windows
+	SensitivityNormal Sensitivity = "normal" // the default
+	SensitivityLow    Sensitivity = "low"    // skips more windows, misses faint calls
+)
+
+// thresholds returns the event factor, and whether a single tonal event frame is
+// enough to pass a window with fewer than minEventFrame events.
+func (s Sensitivity) thresholds() (factor float64, tonalRescue bool) {
+	switch s {
+	case SensitivityHigh:
+		return eventFactorHigh, true
+	case SensitivityLow:
+		return eventFactorLow, false
+	default:
+		return eventFactorNormal, true
+	}
+}
+
 // Verdict is the gate's decision for one window.
 type Verdict struct {
 	Skip      bool    // true when the window should not be sent to the bat models
@@ -107,10 +135,11 @@ type Verdict struct {
 
 // Check judges one analysis window. samples are mono float32 in [-1, 1) at
 // sampleRate; sourceRate is the capture rate before any resampling (0 when
-// unknown); mainsHz is 60 for 60 Hz mains, anything else means 50 Hz.
+// unknown); mainsHz is 60 for 60 Hz mains, anything else means 50 Hz;
+// sensitivity sets the event threshold.
 // Unknown or insufficient capture rates are rejected before signal analysis.
 // Other unjudgeable windows retain the existing pass-through behavior.
-func Check(samples []float32, sampleRate, sourceRate, mainsHz int) Verdict {
+func Check(samples []float32, sampleRate, sourceRate, mainsHz int, sensitivity Sensitivity) Verdict {
 	pass := func(reason string) Verdict { return Verdict{Reason: reason} }
 
 	if sourceRate <= 0 {
@@ -138,10 +167,12 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int) Verdict {
 
 	// Sub-band powers are already relative to their window median.
 	env, hop := fr.env, fr.hop
-	const limit = eventFactor
+	limit, tonalRescue := sensitivity.thresholds()
 	var click []bool
 	if high-bandLowHz >= minClickBandHz {
-		click = markClicks(env, fr.floor, fr.flat, fr.clipped, limit)
+		// Marked from the lowest event factor whatever the sensitivity, so that a
+		// faint impulse is not taken for an event of the upper band.
+		click = markClicks(env, fr.floor, fr.flat, fr.clipped, eventFactorHigh)
 	}
 	isClick := func(f int) bool { return click != nil && click[f] }
 	hopSec := float64(hop) / float64(sampleRate)
@@ -166,7 +197,7 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int) Verdict {
 	}
 	if v.Events-v.Clicks < minEventFrame {
 		for f, x := range env {
-			if x > limit && !isClick(f) && fr.flat[f] < tonalMaxFlatness {
+			if tonalRescue && x > limit && !isClick(f) && fr.flat[f] < tonalMaxFlatness {
 				v.Reason = ReasonTonalEvent
 				return v
 			}
@@ -209,10 +240,10 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int) Verdict {
 
 	// Residual: what the mains template does not explain, sub-band by sub-band,
 	// so a pulse in one sub-band does not hide a call in another. As without
-	// mains noise, a single tonal frame is enough.
+	// mains noise, a single tonal frame is enough unless the sensitivity is low.
 	var tonal bool
 	v.Residual, tonal = countResidualEvents(fr.bands, click, fr.flat, hopSec, bestPeriod, limit)
-	if v.Residual >= minEventFrame || tonal {
+	if v.Residual >= minEventFrame || (tonalRescue && tonal) {
 		v.Reason = ReasonEventOverMains
 		return v
 	}
