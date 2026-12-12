@@ -5891,6 +5891,23 @@
         "label": "Unwahrscheinliche Erkennungen verwerfen",
         "helpText": "Wenn aktiviert, werden Fledermauserkennungen, die die nachträgliche Validierung als unwahrscheinlich markiert, verworfen: Sie werden nicht gespeichert, erhalten keinen Audioclip und keine Benachrichtigung und lassen sich nicht wiederherstellen. Wenn deaktiviert (Standard), werden sie gespeichert und als unwahrscheinlich markiert. Bereits gespeicherte Erkennungen werden nicht geändert."
       },
+      "batGate": {
+        "label": "Vorfilter vor der Analyse",
+        "helpText": "Prüft jedes Audiofenster, bevor die ausgewählten Modelle laufen, und überspringt es, wenn es keinen fledermausähnlichen Ultraschall, nur Klicks oder nur Netzstörungen enthält. Das spart CPU und vermeidet Fehlerkennungen, ein sehr leiser Ruf kann jedoch verpasst werden. Ist kein Modell ausgewählt, ist der Filter aus. Ausgewählte Modelle laufen nie mit Quellen unter 96 kHz oder mit unbekannter Abtastrate, auch nicht im Testlauf."
+      },
+      "batGateSensitivity": {
+        "label": "Empfindlichkeit des Vorfilters",
+        "helpText": "Hoch behält auch leisere Rufe, überspringt aber weniger Fenster. Niedrig überspringt mehr Fenster, spart mehr CPU und blockiert mehr Fehlerkennungen, verpasst jedoch leise und sehr kurze Rufe.",
+        "options": {
+          "high": "Hoch",
+          "normal": "Normal",
+          "low": "Niedrig"
+        }
+      },
+      "batGateDryRun": {
+        "label": "Testlauf (nur Protokoll)",
+        "helpText": "Protokolliert, was der Filter überspringen würde, führt die ausgewählten Modelle aber trotzdem aus, damit Sie ihn prüfen können, bevor Sie sich auf ihn verlassen. Quellen unter 96 kHz oder mit unbekannter Abtastrate bleiben blockiert."
+      },
       "batFalsePositiveFilter": {
         "label": "Fledermaus-Falsch-Positiv-Filter",
         "helpText": "Erfordert mehrere Bestätigungen einer Fledermauserkennung innerhalb eines gleitenden Fensters, bevor sie akzeptiert wird. Höhere Stufen erfordern mehr Bestätigungen und reduzieren Fehlerkennungen. Das Fledermausmodell verwendet eine feste 50%-Überlappung, daher ist keine Überlappungsanpassung erforderlich.",

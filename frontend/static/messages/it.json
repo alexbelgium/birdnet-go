@@ -5891,6 +5891,23 @@
         "label": "Scarta i rilevamenti improbabili",
         "helpText": "Quando abilitato, i rilevamenti di pipistrelli che la validazione post-rilevamento contrassegna come improbabili vengono scartati: non vengono salvati, non hanno clip audio né notifica e non possono essere recuperati. Quando disabilitato (predefinito), vengono salvati e contrassegnati come improbabili. I rilevamenti già salvati non vengono modificati."
       },
+      "batGate": {
+        "label": "Filtro prima dell'analisi",
+        "helpText": "Controlla ogni finestra audio prima di eseguire i modelli selezionati e la salta quando non contiene ultrasuoni simili a quelli di un pipistrello, solo clic o solo disturbi della rete elettrica. Risparmia CPU ed evita falsi positivi, ma un richiamo molto debole può andare perso. Se non è selezionato alcun modello, il filtro è disattivato. I modelli selezionati non vengono mai eseguiti su sorgenti sotto i 96 kHz o con frequenza di campionamento sconosciuta, nemmeno in modalità di prova."
+      },
+      "batGateSensitivity": {
+        "label": "Sensibilità del filtro",
+        "helpText": "Alta conserva i richiami più deboli ma salta meno finestre. Bassa salta più finestre, risparmiando più CPU e bloccando più falsi positivi, ma perde i richiami deboli e molto brevi.",
+        "options": {
+          "high": "Alta",
+          "normal": "Normale",
+          "low": "Bassa"
+        }
+      },
+      "batGateDryRun": {
+        "label": "Modalità di prova (solo registro)",
+        "helpText": "Registra ciò che il filtro salterebbe ma esegue comunque i modelli selezionati, così puoi verificarlo prima di farvi affidamento. Le sorgenti sotto i 96 kHz o con frequenza di campionamento sconosciuta restano bloccate."
+      },
       "batFalsePositiveFilter": {
         "label": "Filtro falsi positivi pipistrelli",
         "helpText": "Richiede multiple conferme di un rilevamento di pipistrello all'interno di una finestra scorrevole prima di accettarlo. Livelli più alti richiedono più conferme, riducendo i falsi positivi. Il modello pipistrelli usa una sovrapposizione fissa del 50%, quindi non è necessario alcun aggiustamento.",

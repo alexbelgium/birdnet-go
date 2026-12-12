@@ -5891,6 +5891,23 @@
         "label": "Odrzucaj mało prawdopodobne wykrycia",
         "helpText": "Po włączeniu wykrycia nietoperzy, które walidacja po wykryciu oznacza jako mało prawdopodobne, są odrzucane: nie są zapisywane, nie powstaje dla nich klip audio ani powiadomienie i nie można ich odzyskać. Po wyłączeniu (domyślnie) są zapisywane i oznaczane jako mało prawdopodobne. Wykrycia już zapisane nie są zmieniane."
       },
+      "batGate": {
+        "label": "Filtr przed analizą",
+        "helpText": "Sprawdza każde okno audio przed uruchomieniem wybranych modeli i pomija je, gdy nie zawiera ultradźwięków podobnych do nietoperzy, a jedynie trzaski lub zakłócenia z sieci elektrycznej. Oszczędza to procesor i ogranicza fałszywe wykrycia, ale bardzo słaby głos może zostać pominięty. Gdy nie wybrano żadnego modelu, filtr jest wyłączony. Wybrane modele nigdy nie działają na źródłach poniżej 96 kHz lub o nieznanej częstotliwości próbkowania, nawet w trybie testowym."
+      },
+      "batGateSensitivity": {
+        "label": "Czułość filtra",
+        "helpText": "Wysoka zachowuje słabsze głosy, ale pomija mniej okien. Niska pomija więcej okien, co bardziej oszczędza procesor i blokuje więcej fałszywych wykryć, ale traci słabe i bardzo krótkie głosy.",
+        "options": {
+          "high": "Wysoka",
+          "normal": "Normalna",
+          "low": "Niska"
+        }
+      },
+      "batGateDryRun": {
+        "label": "Tryb testowy (tylko dziennik)",
+        "helpText": "Zapisuje w dzienniku, co filtr by pominął, ale nadal uruchamia wybrane modele, aby można było go sprawdzić, zanim się na nim polega. Źródła poniżej 96 kHz lub o nieznanej częstotliwości próbkowania pozostają zablokowane."
+      },
       "batFalsePositiveFilter": {
         "label": "Filtr fałszywie pozytywnych nietoperzy",
         "helpText": "Wymaga wielu potwierdzeń wykrycia nietoperza w przesuwnym oknie czasowym przed jego zaakceptowaniem. Wyższe poziomy wymagają więcej potwierdzeń, zmniejszając liczbę fałszywych wykryć. Model nietoperzy używa stałego 50% nakładania, więc nie jest wymagana regulacja nakładania.",

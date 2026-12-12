@@ -1574,4 +1574,22 @@ describe('AnalysisSettingsPage bat card', () => {
       ultrasonicFilter: { ...seeded, discardUnlikely: true },
     });
   });
+
+  it('saves the gate sensitivity without dropping the other gate fields', async () => {
+    const gate = { models: ['BSG_BAT'], dryRun: true, mainsHz: 60, sensitivity: 'normal' };
+    seedSection('bat', { enabled: true, threshold: 0.5, nighttimeOnly: true, gate });
+    await renderWithCatalog(BAT_CATALOG_ID);
+
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole('combobox', { name: 'analysis.detection.batGateSensitivity.label' })
+    );
+    await user.click(
+      screen.getByRole('option', { name: 'analysis.detection.batGateSensitivity.options.low' })
+    );
+
+    expect(settingsActions.updateSection).toHaveBeenLastCalledWith('bat', {
+      gate: { ...gate, sensitivity: 'low' },
+    });
+  });
 });

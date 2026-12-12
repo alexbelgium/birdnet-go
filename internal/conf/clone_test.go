@@ -69,6 +69,7 @@ func newPopulatedSettings() *Settings {
 	s.BirdNET.RangeFilter.Species = []string{"Turdus merula", "Parus major"}
 
 	s.Models.Enabled = []string{"birdnet", "perch_v2"}
+	s.Bat.Gate.Models = []string{"BSG_BAT"}
 
 	s.Realtime.Audio.Sources = []AudioSourceConfig{
 		{
@@ -207,6 +208,7 @@ func mutateCloneEverywhere(dst *Settings) {
 	dst.BirdNET.RangeFilter.Species = append(dst.BirdNET.RangeFilter.Species, "Corvus corax")
 
 	dst.Models.Enabled[0] = mutated
+	dst.Bat.Gate.Models[0] = mutated
 
 	dst.Realtime.Audio.Sources[0].Name = mutated
 	dst.Realtime.Audio.Sources[0].Models[0] = mutated
@@ -330,6 +332,7 @@ func assertSourceUnchanged(t *testing.T, src *Settings) {
 	assert.Equal(t, []string{"Turdus merula", "Parus major"}, src.BirdNET.RangeFilter.Species)
 
 	assert.Equal(t, []string{"birdnet", "perch_v2"}, src.Models.Enabled)
+	assert.Equal(t, []string{"BSG_BAT"}, src.Bat.Gate.Models)
 
 	require.Len(t, src.Realtime.Audio.Sources, 1)
 	assert.Equal(t, "front", src.Realtime.Audio.Sources[0].Name)
@@ -420,4 +423,13 @@ func assertSourceUnchanged(t *testing.T, src *Settings) {
 	assert.Equal(t, "garden", pp.Filter.MetadataFilters["location"])
 	assert.Equal(t, []any{"urgent", "bird-of-prey"}, pp.Filter.MetadataFilters["tags"],
 		"nested []any inside MetadataFilters must be independently cloned")
+}
+
+func TestCloneSettings_BatGateEmptySelection(t *testing.T) {
+	t.Parallel()
+	for _, models := range [][]string{nil, {}} {
+		src := &Settings{}
+		src.Bat.Gate.Models = models
+		assert.Equal(t, models, CloneSettings(src).Bat.Gate.Models)
+	}
 }

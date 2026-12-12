@@ -96,6 +96,7 @@
   "da": [
     "about.ebirdOrg",
     "analysis.birdnetv3.title",
+    "analysis.detection.batGateSensitivity.options.normal",
     "analysis.gallery.errors.details",
     "analysis.gallery.errors.removeRetryHint",
     "analysis.gallery.hardware.amd64Cpu",
@@ -254,6 +255,7 @@
     "about.ebirdOrg",
     "about.logoAlt",
     "analysis.birdnetv3.title",
+    "analysis.detection.batGateSensitivity.options.normal",
     "analysis.gallery.errors.details",
     "analysis.gallery.errors.removeRetryHint",
     "analysis.gallery.hardware.amd64Cpu",
@@ -415,6 +417,7 @@
   "es": [
     "about.ebirdOrg",
     "analysis.birdnetv3.title",
+    "analysis.detection.batGateSensitivity.options.normal",
     "analysis.gallery.errors.details",
     "analysis.gallery.errors.removeRetryHint",
     "analysis.gallery.experimental.badge",
@@ -1023,6 +1026,7 @@
   "nb": [
     "about.ebirdOrg",
     "analysis.birdnetv3.title",
+    "analysis.detection.batGateSensitivity.options.normal",
     "analysis.gallery.errors.details",
     "analysis.gallery.errors.removeRetryHint",
     "analysis.gallery.hardware.amd64Cpu",
@@ -1407,6 +1411,7 @@
   "pt": [
     "about.ebirdOrg",
     "analysis.birdnetv3.title",
+    "analysis.detection.batGateSensitivity.options.normal",
     "analysis.gallery.errors.details",
     "analysis.gallery.errors.removeRetryHint",
     "analysis.gallery.experimental.badge",
@@ -1608,6 +1613,7 @@
   "sv": [
     "about.ebirdOrg",
     "analysis.birdnetv3.title",
+    "analysis.detection.batGateSensitivity.options.normal",
     "analysis.gallery.errors.details",
     "analysis.gallery.errors.removeRetryHint",
     "analysis.gallery.hardware.amd64Cpu",

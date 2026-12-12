@@ -5891,6 +5891,23 @@
         "label": "Kassera osannolika detektioner",
         "helpText": "När aktiverat kasseras fladdermusdetektioner som valideringen efter detektion markerar som osannolika: de sparas inte, får inget ljudklipp eller någon avisering och kan inte återskapas. När inaktiverat (standard) sparas de och markeras som osannolika. Detektioner som redan är sparade ändras inte."
       },
+      "batGate": {
+        "label": "Förfilter före analys",
+        "helpText": "Kontrollerar varje ljudfönster innan de valda modellerna körs och hoppar över det när det inte innehåller fladdermusliknande ultraljud, bara klick eller bara nätstörningar. Det sparar CPU och undviker falska positiva, men ett mycket svagt läte kan missas. När ingen modell är vald är filtret av. Valda modeller körs aldrig på källor under 96 kHz eller med okänd samplingsfrekvens, inte heller i testläge."
+      },
+      "batGateSensitivity": {
+        "label": "Filtrets känslighet",
+        "helpText": "Hög behåller svagare läten men hoppar över färre fönster. Låg hoppar över fler fönster, vilket sparar mer CPU och blockerar fler falska positiva, men missar svaga och mycket korta läten.",
+        "options": {
+          "high": "Hög",
+          "normal": "Normal",
+          "low": "Låg"
+        }
+      },
+      "batGateDryRun": {
+        "label": "Testläge (endast logg)",
+        "helpText": "Loggar vad filtret skulle hoppa över men kör ändå de valda modellerna, så att du kan kontrollera det innan du förlitar dig på det. Källor under 96 kHz eller med okänd samplingsfrekvens förblir blockerade."
+      },
       "batFalsePositiveFilter": {
         "label": "Fladdermus falskt-positiv filter",
         "helpText": "Kräver flera bekräftelser av en fladdermusdetektion inom ett glidande fönster innan den accepteras. Högre nivåer kräver fler bekräftelser, vilket minskar falska positiva. Fladdermusmodellen använder en fast 50% överlappning, så ingen överlappningsjustering behövs.",

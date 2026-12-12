@@ -5891,6 +5891,23 @@
         "label": "Zahazovat nepravděpodobné detekce",
         "helpText": "Pokud je zapnuto, detekce netopýrů, které ověření po detekci označí jako nepravděpodobné, se zahazují: neukládají se, nevzniká k nim zvukový klip ani oznámení a nelze je obnovit. Pokud je vypnuto (výchozí stav), ukládají se a jsou označeny jako nepravděpodobné. Již uložené detekce se nemění."
       },
+      "batGate": {
+        "label": "Předběžný filtr před analýzou",
+        "helpText": "Zkontroluje každé zvukové okno před spuštěním vybraných modelů a přeskočí ho, pokud neobsahuje ultrazvuk podobný netopýrům, jen cvaknutí nebo jen rušení z elektrické sítě. Šetří CPU a omezuje falešné detekce, velmi slabé volání však může uniknout. Není-li vybrán žádný model, filtr je vypnutý. Vybrané modely se nikdy nespustí na zdrojích pod 96 kHz nebo s neznámou vzorkovací frekvencí, ani ve zkušebním režimu."
+      },
+      "batGateSensitivity": {
+        "label": "Citlivost filtru",
+        "helpText": "Vysoká zachová i slabší volání, ale přeskočí méně oken. Nízká přeskočí více oken, čímž ušetří více CPU a zablokuje více falešných detekcí, slabá a velmi krátká volání však uniknou.",
+        "options": {
+          "high": "Vysoká",
+          "normal": "Normální",
+          "low": "Nízká"
+        }
+      },
+      "batGateDryRun": {
+        "label": "Zkušební režim (pouze protokol)",
+        "helpText": "Zaznamená, co by filtr přeskočil, ale vybrané modely přesto spustí, abyste jej mohli ověřit, než se na něj spolehnete. Zdroje pod 96 kHz nebo s neznámou vzorkovací frekvencí zůstávají blokované."
+      },
       "batFalsePositiveFilter": {
         "label": "Filtr falešných detekcí netopýrů",
         "helpText": "Vyžaduje více potvrzení detekce netopýra v rámci posuvného okna před jejím přijetím. Vyšší úrovně vyžadují více potvrzení, čímž se snižuje počet falešných detekcí. Model netopýrů používá pevné 50% překrytí, takže úprava překrytí není potřeba.",

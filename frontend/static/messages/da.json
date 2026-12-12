@@ -5891,6 +5891,23 @@
         "label": "Kassér usandsynlige detektioner",
         "helpText": "Når aktiveret, kasseres flagermusdetektioner, som validering efter detektion markerer som usandsynlige: de gemmes ikke, får ingen lydklip eller notifikation og kan ikke gendannes. Når deaktiveret (standard), gemmes de og markeres som usandsynlige. Detektioner, der allerede er gemt, ændres ikke."
       },
+      "batGate": {
+        "label": "Forfilter før analyse",
+        "helpText": "Kontrollerer hvert lydvindue, før de valgte modeller køres, og springer det over, når det ikke indeholder flagermuslignende ultralyd, kun klik eller kun netstøj. Det sparer CPU og undgår falske positiver, men et meget svagt kald kan blive overset. Når ingen model er valgt, er filteret slået fra. Valgte modeller køres aldrig på kilder under 96 kHz eller med ukendt samplingsfrekvens, heller ikke i testtilstand."
+      },
+      "batGateSensitivity": {
+        "label": "Filterets følsomhed",
+        "helpText": "Høj bevarer svagere kald, men springer færre vinduer over. Lav springer flere vinduer over, hvilket sparer mere CPU og blokerer flere falske positiver, men overser svage og meget korte kald.",
+        "options": {
+          "high": "Høj",
+          "normal": "Normal",
+          "low": "Lav"
+        }
+      },
+      "batGateDryRun": {
+        "label": "Testtilstand (kun log)",
+        "helpText": "Logger, hvad filteret ville springe over, men kører stadig de valgte modeller, så du kan kontrollere det, før du stoler på det. Kilder under 96 kHz eller med ukendt samplingsfrekvens forbliver blokeret."
+      },
       "batFalsePositiveFilter": {
         "label": "Flagermus falsk-positiv filter",
         "helpText": "Kræver flere bekræftelser af en flagermusdetektion inden for et glidende vindue, før den accepteres. Højere niveauer kræver flere bekræftelser, hvilket reducerer falske positiver. Flagermusmodellen bruger et fast 50% overlap, så ingen overlapjustering er nødvendig.",

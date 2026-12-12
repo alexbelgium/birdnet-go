@@ -76,6 +76,9 @@ type monitorTickState struct {
 	// ProcessData and processed without error; false until then, so a window read
 	// but skipped or failed (and the first window) makes the next one report a gap.
 	lastWindowAnalyzed bool
+
+	// gate counts the pre-inference bat gate decisions for this monitor.
+	gate batGateStats
 }
 
 // windowAudio places the window just read on its source's audio timeline. Call it
@@ -160,9 +163,11 @@ type BufferManager struct {
 	monitors  sync.Map // keyed by monitorKey -> chan struct{}
 	bn        classifierBackend
 	bufferMgr *buffer.Manager
-	quitChan  chan struct{}
-	wg        *sync.WaitGroup
-	logger    logger.Logger
+	// gateSourceRate returns the original source rate, not the resampled capture rate.
+	gateSourceRate func(string) int
+	quitChan       chan struct{}
+	wg             *sync.WaitGroup
+	logger         logger.Logger
 }
 
 // NewBufferManager creates a new buffer manager with validation.
@@ -682,6 +687,11 @@ func (m *BufferManager) processMonitorTick(
 	// during daytime when nighttime-only scheduling is enabled). The buffered
 	// audio data is released by the existing defer release().
 	if !m.bn.IsModelActive(cfg.modelID) {
+		return true
+	}
+
+	// Pre-inference bat gate: skip windows with no bat-like ultrasonic event.
+	if m.batGateSkips(cfg, data, &state.gate) {
 		return true
 	}
 
