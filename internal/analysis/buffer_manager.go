@@ -165,9 +165,9 @@ type BufferManager struct {
 	bufferMgr *buffer.Manager
 	// gateSourceRate returns the original source rate, not the resampled capture rate.
 	gateSourceRate func(string) int
-	quitChan  chan struct{}
-	wg        *sync.WaitGroup
-	logger    logger.Logger
+	quitChan       chan struct{}
+	wg             *sync.WaitGroup
+	logger         logger.Logger
 }
 
 // NewBufferManager creates a new buffer manager with validation.

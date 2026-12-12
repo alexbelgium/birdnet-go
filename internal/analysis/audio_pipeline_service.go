@@ -255,9 +255,9 @@ func (p *AudioPipelineService) Start(_ context.Context) error {
 		if src.Type == audiocore.SourceTypeAudioCard {
 			return src.EffectiveSampleRate()
 		}
-		if src.SourceSampleRateEstimated {
-			return 0
-		}
+		// A failed probe keeps the last probed rate, marked estimated. It is still
+		// the best knowledge of the source, so use it: treating it as unknown would
+		// block every window until a later probe succeeds.
 		return src.SourceSampleRate
 	}
 

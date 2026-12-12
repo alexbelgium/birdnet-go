@@ -3108,8 +3108,8 @@
           />
         {/if}
         <div class="py-4">
-          <p class="font-medium">Bat pre-filter gate</p>
-          <p class="text-sm">Select models to filter before inference. No selection disables the gate. Sources below 96 kHz or with unknown rates are rejected for selected models, even in dry run.</p>
+          <p class="font-medium">{t('analysis.detection.batGate.label')}</p>
+          <p class="text-sm">{t('analysis.detection.batGate.helpText')}</p>
           {#each getAvailableModels().filter(m => m.category === 'bat' && m.registryId) as model (model.id)}
             {@const id = model.registryId ?? ''}
             <ToggleField
@@ -3118,18 +3118,19 @@
               label={model.name}
               description=""
               disabled={store.isLoading || store.isSaving}
-              onUpdate={(v: boolean) => updateBatGate({
-                models: v
-                  ? [...new Set([...(bat.gate?.models ?? []), id])]
-                  : (bat.gate?.models ?? []).filter(m => m !== id),
-              })}
+              onUpdate={(v: boolean) =>
+                updateBatGate({
+                  models: v
+                    ? [...new Set([...(bat.gate?.models ?? []), id])]
+                    : (bat.gate?.models ?? []).filter(m => m !== id),
+                })}
             />
           {/each}
           <ToggleField
             className="py-4 pl-6"
             value={bat.gate?.dryRun ?? false}
-            label="Dry run (log only)"
-            description="Log signal decisions but pass valid-rate windows to selected models."
+            label={t('analysis.detection.batGateDryRun.label')}
+            description={t('analysis.detection.batGateDryRun.helpText')}
             disabled={store.isLoading || store.isSaving}
             onUpdate={(v: boolean) => updateBatGate({ dryRun: v })}
           />

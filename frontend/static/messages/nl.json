@@ -5870,6 +5870,14 @@
         "label": "Onwaarschijnlijke detecties verwerpen",
         "helpText": "Indien ingeschakeld worden vleermuisdetecties die de validatie na detectie als onwaarschijnlijk markeert, verworpen: ze worden niet opgeslagen, krijgen geen audioclip of melding en kunnen niet worden hersteld. Indien uitgeschakeld (standaard) worden ze opgeslagen en als onwaarschijnlijk gemarkeerd. Al opgeslagen detecties worden niet gewijzigd."
       },
+      "batGate": {
+        "label": "Voorfilter vóór analyse",
+        "helpText": "Controleert elk audiovenster voordat de geselecteerde modellen draaien en slaat het over als het geen vleermuisachtig ultrageluid bevat, alleen klikken of alleen netstoring. Dit bespaart CPU en voorkomt fout-positieven, maar een zeer zwakke roep kan worden gemist. Als er geen model is geselecteerd, staat het filter uit. Geselecteerde modellen draaien nooit op bronnen onder 96 kHz of met onbekende samplefrequentie, ook niet in de testmodus."
+      },
+      "batGateDryRun": {
+        "label": "Testmodus (alleen logboek)",
+        "helpText": "Legt vast wat het filter zou overslaan, maar laat de geselecteerde modellen toch draaien, zodat u het kunt controleren voordat u erop vertrouwt."
+      },
       "batFalsePositiveFilter": {
         "label": "Vleermuis vals-positief filter",
         "helpText": "Vereist meerdere bevestigingen van een vleermuisdetectie binnen een schuifvenster voordat deze wordt geaccepteerd. Hogere niveaus vereisen meer bevestigingen, waardoor valse positieven worden verminderd. Het vleermuismodel gebruikt een vaste overlap van 50%, dus er is geen overlapaanpassing nodig.",

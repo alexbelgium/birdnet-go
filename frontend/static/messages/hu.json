@@ -5870,6 +5870,14 @@
         "label": "Valószínűtlen észlelések elvetése",
         "helpText": "Bekapcsolva az utólagos érzékelés-ellenőrzés által valószínűtlennek jelölt denevérészleléseket elveti: nem menti el őket, nem készül hozzájuk hangklip vagy értesítés, és nem állíthatók vissza. Kikapcsolva (alapértelmezett) elmenti őket valószínűtlenként megjelölve. A már mentett észleléseken nem változtat."
       },
+      "batGate": {
+        "label": "Elemzés előtti szűrő",
+        "helpText": "A kiválasztott modellek futtatása előtt minden hangablakot ellenőriz, és kihagyja, ha nincs benne denevérre utaló ultrahang, csak kattanások vagy csak hálózati zavar. Kíméli a processzort és csökkenti a téves észleléseket, de egy nagyon halk hívás kimaradhat. Ha nincs kiválasztott modell, a szűrő ki van kapcsolva. A kiválasztott modellek soha nem futnak 96 kHz alatti vagy ismeretlen mintavételezésű forrásokon, próbaüzemben sem."
+      },
+      "batGateDryRun": {
+        "label": "Próbaüzem (csak naplózás)",
+        "helpText": "Naplózza, mit hagyna ki a szűrő, de a kiválasztott modelleket továbbra is futtatja, így ellenőrizheti, mielőtt megbízna benne."
+      },
       "batFalsePositiveFilter": {
         "label": "Denevér hamis pozitív szűrő",
         "helpText": "Több megerősítést igényel egy denevérészleléshez egy csúszó ablakon belül, mielőtt elfogadná. A magasabb szintek több megerősítést igényelnek, csökkentve a hamis pozitívokat. A denevérmodell fix 50%-os átfedést használ, így átfedés-beállítás nem szükséges.",

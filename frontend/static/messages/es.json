@@ -5870,6 +5870,14 @@
         "label": "Descartar detecciones improbables",
         "helpText": "Cuando está activado, las detecciones de murciélagos que la validación posterior a la detección marca como improbables se descartan: no se guardan, no generan clip de audio ni notificación y no se pueden recuperar. Cuando está desactivado (valor predeterminado), se guardan y se marcan como improbables. Las detecciones ya guardadas no se modifican."
       },
+      "batGate": {
+        "label": "Filtro previo al análisis",
+        "helpText": "Comprueba cada ventana de audio antes de ejecutar los modelos seleccionados y la omite cuando no contiene ultrasonidos similares a los de un murciélago, solo clics o solo interferencias de la red eléctrica. Ahorra CPU y evita falsos positivos, pero puede perderse una llamada muy débil. Si no hay ningún modelo seleccionado, el filtro está desactivado. Los modelos seleccionados nunca se ejecutan con fuentes por debajo de 96 kHz o de frecuencia de muestreo desconocida, ni siquiera en modo de prueba."
+      },
+      "batGateDryRun": {
+        "label": "Modo de prueba (solo registro)",
+        "helpText": "Registra lo que el filtro omitiría, pero ejecuta igualmente los modelos seleccionados, para que pueda comprobarlo antes de confiar en él."
+      },
       "batFalsePositiveFilter": {
         "label": "Filtro de falsos positivos de murciélagos",
         "helpText": "Requiere múltiples confirmaciones de una detección de murciélago dentro de una ventana deslizante antes de aceptarla. Niveles más altos requieren más confirmaciones, reduciendo los falsos positivos. El modelo de murciélagos usa una superposición fija del 50%, por lo que no se necesita ajuste de superposición.",

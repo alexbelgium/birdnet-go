@@ -19,11 +19,17 @@ const batGateSummaryEvery = 500
 type batGateStats struct {
 	checked, skipped, noEvent, clicksOnly, mainsOnly, invalidRate int
 	samples                                                       []float32
+	rateWarned                                                    bool // the unusable source rate was already reported
 }
 
 // batGateSkips runs the pre-inference bat gate on one window and reports whether
 // the window must not be sent to the model. It does nothing for non-bat models
 // or when the model is not selected. Dry run bypasses signal rejection only.
+//
+// A skipped window was not scored, so the caller leaves it unanalyzed and the next
+// one reports a gap. That is intended: the model consensus filter then treats the
+// model as having no opinion on that audio, rather than as voting against a bat
+// another model heard.
 func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGateStats) bool {
 	gateCfg := conf.Setting().Bat.Gate
 	if !slices.Contains(gateCfg.Models, cfg.modelID) || classifier.TaxonGroupFor(cfg.modelID) != classifier.TaxonGroupBat {
@@ -50,6 +56,16 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 		v = batgate.Check(samples, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz)
 	}
 	invalidRate := v.Reason == batgate.ReasonSourceRateUnknown || v.Reason == batgate.ReasonSourceRateTooLow
+	// An unusable rate blocks every window, even in dry run: say so once, and
+	// again if the rate recovers and is lost later.
+	if invalidRate && !st.rateWarned {
+		m.logger.Warn("bat gate blocks all windows of this source: capture rate unknown or too low",
+			logger.String("source_id", cfg.sourceID),
+			logger.String("model_id", cfg.modelID),
+			logger.Int("source_rate", sourceRate),
+			logger.Int("minimum", batgate.MinSourceRate))
+	}
+	st.rateWarned = invalidRate
 	st.checked++
 	if v.Skip {
 		st.skipped++

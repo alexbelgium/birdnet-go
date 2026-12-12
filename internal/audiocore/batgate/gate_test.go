@@ -3,6 +3,8 @@ package batgate
 import (
 	"math"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -193,7 +195,7 @@ func TestCheck_LoneShortBatClickAmongClicksPasses(t *testing.T) {
 	addSweep(s, 70001, 0.00018, 46000, 44000, 0.3)
 	v = Check(s, testRate, testSourceRate, 50)
 	assert.False(t, v.Skip, "a lone bat click among clicks must reach the models: %+v", v)
-	assert.Equal(t, ReasonTonalAmongClicks, v.Reason)
+	assert.Equal(t, ReasonTonalEvent, v.Reason)
 }
 
 func TestCheck_SingleFrameBatClicksAmongBroadbandClicksPass(t *testing.T) {
@@ -282,12 +284,154 @@ func TestCheck_RejectsInsufficientSourceRate(t *testing.T) {
 
 func TestCountResidualEvents_ExcludesBroadbandClicks(t *testing.T) {
 	t.Parallel()
-	// Three unexplained frames on top of a periodic interference template.
-	tmpl := []float64{10, 1, 1, 1, 1, 1, 1, 1}
-	env := []float64{10, 1, 1, 20, 20, 20, 1, 1}
-	click := []bool{false, false, false, true, true, true, false, false}
-	assert.Zero(t, countResidualEvents(env, tmpl, click, 0.001, 0.008, 8))
-	assert.Equal(t, minEventFrame, countResidualEvents(env, tmpl, nil, 0.001, 0.008, 8))
+	// Four 8-frame periods of a pulse at phase 0, plus three unexplained frames.
+	band := make([]float64, 32)
+	for i := range band {
+		band[i] = 1
+		if i%8 == 0 {
+			band[i] = 10
+		}
+	}
+	click := make([]bool, len(band))
+	for _, f := range []int{3, 4, 5} {
+		band[f], click[f] = 20, true
+	}
+	flat := make([]float64, len(band))
+	for i := range flat {
+		flat[i] = 1
+	}
+	bands := [][]float64{band}
+	const hopSec, period = 1.0 / 1024, 8.0 / 1024 // exact in binary, so phases do not round
+	check := func(click []bool, want int, wantTonal bool) {
+		t.Helper()
+		got, tonal := countResidualEvents(bands, click, flat, hopSec, period, eventFactor)
+		assert.Equal(t, want, got)
+		assert.Equal(t, wantTonal, tonal)
+	}
+	check(click, 0, false)
+	check(nil, minEventFrame, false)
 	click[3] = false
-	assert.Equal(t, 1, countResidualEvents(env, tmpl, click, 0.001, 0.008, 8))
+	check(click, 1, false)
+	flat[3] = 0.1
+	check(click, 1, true)
+}
+
+// addMainsPulses adds a 5 ms 25 kHz interference pulse every period of hz, with
+// the pulse level varying by +-20 %.
+func addMainsPulses(s []float32, hz float64) {
+	for p := 0; ; p++ {
+		at := 100 + int(float64(p)*testRate/hz)
+		if at+testRate/200 > len(s) {
+			return
+		}
+		addSweep(s, at, 0.005, 25500, 24500, 0.3*(0.8+0.1*float64(p*7%5)))
+	}
+}
+
+func TestCheck_MainsPulses(t *testing.T) {
+	t.Parallel()
+	for _, hz := range []float64{49.97, 50, 50.08, 60.03} {
+		s := noiseWindow(t)
+		addMainsPulses(s, hz)
+		v := Check(s, testRate, testSourceRate, int(math.Round(hz)))
+		assert.True(t, v.Skip, "pulses locked to %g Hz are interference: %+v", hz, v)
+		assert.Equal(t, ReasonMainsOnly, v.Reason)
+
+		// Weaker calls hidden in time under two pulses, but in other sub-bands.
+		for _, p := range []int{5, 14} {
+			addSweep(s, 100+int(float64(p)*testRate/hz), 0.004, 59000, 43000, 0.05)
+		}
+		v = Check(s, testRate, testSourceRate, int(math.Round(hz)))
+		assert.False(t, v.Skip, "calls under %g Hz pulses must reach the models: %+v", hz, v)
+		assert.Equal(t, ReasonEventOverMains, v.Reason)
+	}
+}
+
+func TestCheck_HorseshoeCallsNeedAFastSource(t *testing.T) {
+	t.Parallel()
+	// Lesser horseshoe calls around 110 kHz: seen when the source can record them.
+	s := noiseWindow(t)
+	for _, at := range irregular(3) {
+		addSweep(s, at, 0.02, 110500, 109500, 0.1)
+	}
+	assert.False(t, Check(s, testRate, 256000, 50).Skip)
+	assert.False(t, Check(s, testRate, 384000, 50).Skip)
+	assert.True(t, Check(s, testRate, testSourceRate, 50).Skip, "above the Nyquist of a 192 kHz source")
+}
+
+func TestCheck_NoiseIsSkippedAtEveryRate(t *testing.T) {
+	t.Parallel()
+	for _, src := range []int{96000, 192000, 256000, 384000} {
+		for seed := range uint64(10) {
+			r := rand.New(rand.NewPCG(seed, 7))
+			s := make([]float32, testWindow)
+			for i := range s {
+				s[i] = float32(0.001 * r.NormFloat64())
+			}
+			v := Check(s, testRate, src, 50)
+			assert.True(t, v.Skip, "source %d seed %d: %+v", src, seed, v)
+		}
+	}
+}
+
+func TestCheck_WeakRecordedCallPasses(t *testing.T) {
+	t.Parallel()
+	// A real faint bat call, one or two event frames at any window start.
+	pcm, err := os.ReadFile(filepath.Join("..", "ultrasonic", "testdata", "weak_bat_call_256k_s16le.pcm"))
+	require.NoError(t, err)
+	s := make([]float32, len(pcm)/2)
+	_, err = dsppcm.BytesToFloat32(s, pcm)
+	require.NoError(t, err)
+	for off := 0; off+testWindow <= len(s); off += 73 {
+		v := Check(s[off:off+testWindow], testRate, testSourceRate, 50)
+		assert.False(t, v.Skip, "offset %d: %+v", off, v)
+	}
+}
+
+// TestCheck_UpperBandOnlyRescues pins that audio above 90 kHz, seen by a fast
+// source, never causes a skip the main band alone would not decide.
+func TestCheck_UpperBandOnlyRescues(t *testing.T) {
+	t.Parallel()
+	cases := map[string]func(s []float32){
+		"faint call at the top of the main band": func(s []float32) {
+			addSweep(s, 70000, 0.010, 89500, 89500, 0.0018)
+		},
+		"bat click among impulses under 110 kHz mains pulses": func(s []float32) {
+			for _, at := range irregular(3) {
+				addImpulse(s, at, 0.3)
+			}
+			addSweep(s, 70001, 0.00018, 46000, 44000, 0.3)
+			for p := range 27 {
+				addSweep(s, 100+p*testRate/50, 0.001, 110500, 109500, 0.3)
+			}
+		},
+		"calls coinciding with impulses": func(s []float32) {
+			for _, at := range irregular(3) {
+				addSweep(s, at, 0.0004, 37000, 37000, 0.3)
+				addImpulse(s, at+50, 0.3)
+			}
+		},
+	}
+	for name, add := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := noiseWindow(t)
+			add(s)
+			slow := Check(s, testRate, testSourceRate, 50)
+			assert.False(t, slow.Skip, "%+v", slow)
+			for _, src := range []int{256000, 384000} {
+				v := Check(s, testRate, src, 50)
+				assert.False(t, v.Skip, "source %d: %+v", src, v)
+			}
+		})
+	}
+}
+
+func TestCheck_BroadbandClicksAreSkippedWithUpperBand(t *testing.T) {
+	t.Parallel()
+	s := noiseWindow(t)
+	addClicks(s, 20)
+	v := Check(s, testRate, 384000, 50)
+	assert.True(t, v.Skip, "%+v", v)
+	assert.Equal(t, ReasonClicksOnly, v.Reason)
 }

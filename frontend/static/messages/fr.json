@@ -5870,6 +5870,14 @@
         "label": "Écarter les détections improbables",
         "helpText": "Lorsqu'activé, les détections de chauves-souris que la validation post-détection marque comme improbables sont écartées : elles ne sont pas enregistrées, n'ont ni clip audio ni notification et ne peuvent pas être récupérées. Lorsque désactivé (par défaut), elles sont enregistrées et marquées comme improbables. Les détections déjà enregistrées ne sont pas modifiées."
       },
+      "batGate": {
+        "label": "Filtre préalable à l'analyse",
+        "helpText": "Vérifie chaque fenêtre audio avant d'exécuter les modèles sélectionnés et l'ignore lorsqu'elle ne contient aucun ultrason évoquant une chauve-souris, uniquement des clics ou uniquement des parasites du secteur. Cela économise le processeur et évite des faux positifs, mais un cri très faible peut être manqué. Si aucun modèle n'est sélectionné, le filtre est désactivé. Les modèles sélectionnés ne s'exécutent jamais sur les sources de moins de 96 kHz ou de fréquence d'échantillonnage inconnue, même en mode test."
+      },
+      "batGateDryRun": {
+        "label": "Mode test (journal uniquement)",
+        "helpText": "Consigne ce que le filtre ignorerait mais exécute quand même les modèles sélectionnés, pour pouvoir le vérifier avant de s'y fier."
+      },
       "batFalsePositiveFilter": {
         "label": "Filtre de faux positifs chauves-souris",
         "helpText": "Nécessite plusieurs confirmations d'une détection de chauve-souris dans une fenêtre glissante avant de l'accepter. Les niveaux supérieurs nécessitent plus de confirmations, réduisant les faux positifs. Le modèle chauve-souris utilise un chevauchement fixe de 50 %, aucun ajustement n'est donc nécessaire.",
