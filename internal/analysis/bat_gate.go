@@ -1,6 +1,8 @@
 package analysis
 
 import (
+	"slices"
+
 	dsppcm "github.com/tphakala/go-audio-dsp/pcm"
 
 	"github.com/tphakala/birdnet-go/internal/audiocore/batgate"
@@ -15,16 +17,16 @@ const batGateSummaryEvery = 500
 // batGateStats counts the gate decisions of one monitor and keeps its sample
 // buffer, reused from window to window (a 3 s window at 256 kHz is 3 MB).
 type batGateStats struct {
-	checked, skipped, noEvent, clicksOnly, mainsOnly int
+	checked, skipped, noEvent, clicksOnly, mainsOnly, invalidRate int
 	samples                                          []float32
 }
 
 // batGateSkips runs the pre-inference bat gate on one window and reports whether
 // the window must not be sent to the model. It does nothing for non-bat models
-// or when the gate is off. In dry-run mode it logs but never skips.
+// or when the model is not selected. Dry run bypasses signal rejection only.
 func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGateStats) bool {
 	gateCfg := conf.Setting().Bat.Gate
-	if !gateCfg.Enabled || classifier.TaxonGroupFor(cfg.modelID) != classifier.TaxonGroupBat {
+	if !slices.Contains(gateCfg.Models, cfg.modelID) || classifier.TaxonGroupFor(cfg.modelID) != classifier.TaxonGroupBat {
 		return false
 	}
 
@@ -32,7 +34,11 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 	if cb, err := m.bufferMgr.CaptureBuffer(cfg.sourceID); err == nil {
 		sourceRate = cb.SampleRate()
 	}
-	n := len(data) / conf.BytesPerSample
+	var v batgate.Verdict
+	if sourceRate < 192000 {
+		v = batgate.Check(nil, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz)
+	} else {
+		n := len(data) / conf.BytesPerSample
 	if cap(st.samples) < n {
 		st.samples = make([]float32, n)
 	}
@@ -41,11 +47,15 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 		return false
 	}
 
-	v := batgate.Check(samples, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz)
+		v = batgate.Check(samples, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz)
+	}
+	invalidRate := v.Reason == batgate.ReasonSourceRateUnknown || v.Reason == batgate.ReasonSourceRateTooLow
 	st.checked++
 	if v.Skip {
 		st.skipped++
 		switch v.Reason {
+		case batgate.ReasonSourceRateUnknown, batgate.ReasonSourceRateTooLow:
+			st.invalidRate++
 		case batgate.ReasonMainsOnly:
 			st.mainsOnly++
 		case batgate.ReasonClicksOnly:
@@ -59,6 +69,8 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 		logger.String("source_id", cfg.sourceID),
 		logger.String("model_id", cfg.modelID),
 		logger.Bool("skip", v.Skip),
+		logger.Int("source_rate", sourceRate),
+		logger.Bool("blocked", v.Skip && (invalidRate || !gateCfg.DryRun)),
 		logger.Bool("dry_run", gateCfg.DryRun),
 		logger.String("reason", v.Reason),
 		logger.Int("events", v.Events),
@@ -75,8 +87,9 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 			logger.Int("skipped", st.skipped),
 			logger.Int("no_event", st.noEvent),
 			logger.Int("clicks_only", st.clicksOnly),
-			logger.Int("mains_only", st.mainsOnly))
+			logger.Int("mains_only", st.mainsOnly),
+			logger.Int("invalid_rate", st.invalidRate))
 	}
 
-	return v.Skip && !gateCfg.DryRun
+	return v.Skip && (invalidRate || !gateCfg.DryRun)
 }

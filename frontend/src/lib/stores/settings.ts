@@ -160,7 +160,7 @@ export interface BatSettings {
     discardUnlikely?: boolean;
   };
   gate?: {
-    enabled: boolean;
+    models?: string[];
     dryRun?: boolean;
     mainsHz?: number;
   };

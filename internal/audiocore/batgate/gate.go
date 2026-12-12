@@ -67,6 +67,8 @@ const (
 // Gate reasons, as logged.
 const (
 	ReasonSourceRateUnknown = "source rate unknown"
+	ReasonSourceRateTooLow = "source rate below 192 kHz"
+	ReasonAnalysisRateUnknown = "analysis rate unknown"
 	ReasonNoUltrasonicBand  = "no ultrasonic band"
 	ReasonWindowTooShort    = "window too short"
 	ReasonSTFTUnavailable   = "stft unavailable"
@@ -92,13 +94,19 @@ type Verdict struct {
 // Check judges one analysis window. samples are mono float32 in [-1, 1) at
 // sampleRate; sourceRate is the capture rate before any resampling (0 when
 // unknown); mainsHz is 60 for 60 Hz mains, anything else means 50 Hz.
-// The gate never skips when it cannot judge (unknown or too low source rate,
-// too short a window, digital silence): it passes the window to the models.
+// Unknown or insufficient capture rates are rejected before signal analysis.
+// Other unjudgeable windows retain the existing pass-through behavior.
 func Check(samples []float32, sampleRate, sourceRate, mainsHz int) Verdict {
 	pass := func(reason string) Verdict { return Verdict{Reason: reason} }
 
-	if sourceRate <= 0 || sampleRate <= 0 {
-		return pass(ReasonSourceRateUnknown)
+	if sourceRate <= 0 {
+		return Verdict{Skip: true, Reason: ReasonSourceRateUnknown}
+	}
+	if sourceRate < 192000 {
+		return Verdict{Skip: true, Reason: ReasonSourceRateTooLow}
+	}
+	if sampleRate <= 0 {
+		return pass(ReasonAnalysisRateUnknown)
 	}
 	high := min(bandHighHz, nyquistMargin*float64(sourceRate)/2, nyquistMargin*float64(sampleRate)/2)
 	if high <= bandLowHz+minBandWidthHz {

@@ -115,7 +115,7 @@ func setDefaultConfig() {
 	viper.SetDefault("bat.ultrasonicfilter.fftsize", DefaultUltrasonicFFTSize)
 	viper.SetDefault("bat.ultrasonicfilter.hopsize", DefaultUltrasonicHopSize)
 	viper.SetDefault("bat.ultrasonicfilter.frequencysplithz", DefaultUltrasonicSplitHz)
-	viper.SetDefault("bat.gate.enabled", false)
+	viper.SetDefault("bat.gate.models", []string{})
 	viper.SetDefault("bat.gate.dryrun", false)
 	viper.SetDefault("bat.gate.mainshz", 50)
 

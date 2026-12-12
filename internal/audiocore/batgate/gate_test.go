@@ -262,3 +262,18 @@ func TestCheck_ClippedShortCallsPassAfterResampling(t *testing.T) {
 		assert.GreaterOrEqual(t, v.Events-v.Clicks, minEventFrame, "at %d Hz: %+v", rate, v)
 	}
 }
+
+func TestCheck_RejectsInsufficientSourceRate(t *testing.T) {
+	t.Parallel()
+	for _, rate := range []int{0, 48000, 96000, 191999} {
+		v := Check(nil, 256000, rate, 50)
+		assert.True(t, v.Skip, "source rate %d", rate)
+		if rate == 0 {
+			assert.Equal(t, ReasonSourceRateUnknown, v.Reason)
+		} else {
+			assert.Equal(t, ReasonSourceRateTooLow, v.Reason)
+		}
+	}
+	v := Check(noiseWindow(t), testRate, 192000, 50)
+	assert.NotEqual(t, ReasonSourceRateTooLow, v.Reason)
+}
