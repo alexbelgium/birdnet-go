@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Suodattimen herkkyys",
-        "helpText": "Korkea säilyttää heikommatkin äänet mutta ohittaa vähemmän ikkunoita. Matala ohittaa enemmän ikkunoita, mikä säästää enemmän suoritintehoa ja estää enemmän vääriä tunnistuksia, mutta heikot ja hyvin lyhyet äänet jäävät huomaamatta.",
+        "helpText": "Korkea säilyttää heikommatkin äänet mutta ohittaa vähemmän ikkunoita. Matala ohittaa enemmän ikkunoita, mikä säästää enemmän suoritintehoa ja estää enemmän vääriä tunnistuksia, mutta heikot ja hyvin lyhyet äänet jäävät huomaamatta. Se ohittaa myös äänet, jotka ovat voimakkaampia kuuluvalla alueella, kuten sateen.",
         "options": {
           "high": "Korkea",
           "normal": "Normaali",

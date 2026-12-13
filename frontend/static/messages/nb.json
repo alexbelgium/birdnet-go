@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Filterets følsomhet",
-        "helpText": "Høy beholder svakere rop, men hopper over færre vinduer. Lav hopper over flere vinduer, noe som sparer mer CPU og blokkerer flere falske positiver, men overser svake og svært korte rop.",
+        "helpText": "Høy beholder svakere rop, men hopper over færre vinduer. Lav hopper over flere vinduer, noe som sparer mer CPU og blokkerer flere falske positiver, men overser svake og svært korte rop. Den ignorerer også lyder som er sterkest i det hørbare området, for eksempel regn.",
         "options": {
           "high": "Høy",
           "normal": "Normal",

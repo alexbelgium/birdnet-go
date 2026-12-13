@@ -488,3 +488,43 @@ func TestCheck_NoiseIsSkippedAtHighSensitivity(t *testing.T) {
 		assert.Equal(t, 20, skipped, "source %d", src)
 	}
 }
+
+// addSplash adds a rain splash: a decaying burst of noise, loudest below 15 kHz
+// but still well above the background up to 30 kHz.
+func addSplash(s []float32, start int) {
+	rng := rand.New(rand.NewPCG(uint64(start), 5))
+	const tones = 60
+	for range tones {
+		f := 4000 + 26000*rng.Float64()
+		amp := 0.02
+		if f > 14000 {
+			amp = 0.004
+		}
+		phase := 2 * math.Pi * rng.Float64()
+		for i := range testRate / 100 {
+			if start+i >= len(s) {
+				return
+			}
+			tm := float64(i) / testRate
+			s[start+i] += float32(amp * math.Exp(-tm/0.003) * math.Sin(2*math.Pi*f*tm+phase))
+		}
+	}
+}
+
+func TestCheck_AudibleSplashes(t *testing.T) {
+	t.Parallel()
+	splashes := noiseWindow(t)
+	for _, at := range irregular(8) {
+		addSplash(splashes, at)
+	}
+	for _, s := range []Sensitivity{SensitivityHigh, SensitivityNormal} {
+		assert.False(t, Check(splashes, testRate, testRate, 50, s).Skip, "%s", s)
+	}
+	v := Check(splashes, testRate, testRate, 50, SensitivityLow)
+	assert.True(t, v.Skip, "%+v", v)
+	assert.Equal(t, ReasonAudibleOnly, v.Reason)
+
+	// A call between the splashes still passes.
+	addSweep(splashes, testRate/4, 0.005, 55000, 45000, 0.1)
+	assert.False(t, Check(splashes, testRate, testRate, 50, SensitivityLow).Skip)
+}

@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Sensibilité du filtre",
-        "helpText": "Élevée conserve des cris plus faibles mais ignore moins de fenêtres. Faible ignore plus de fenêtres, ce qui économise davantage le processeur et bloque plus de faux positifs, mais manque les cris faibles ou très courts.",
+        "helpText": "Élevée conserve des cris plus faibles mais ignore moins de fenêtres. Faible ignore plus de fenêtres, ce qui économise davantage le processeur et bloque plus de faux positifs, mais manque les cris faibles ou très courts. Elle ignore aussi les sons plus forts dans la bande audible, comme la pluie.",
         "options": {
           "high": "Élevée",
           "normal": "Normale",

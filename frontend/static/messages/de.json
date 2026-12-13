@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Empfindlichkeit des Vorfilters",
-        "helpText": "Hoch behält auch leisere Rufe, überspringt aber weniger Fenster. Niedrig überspringt mehr Fenster, spart mehr CPU und blockiert mehr Fehlerkennungen, verpasst jedoch leise und sehr kurze Rufe.",
+        "helpText": "Hoch behält auch leisere Rufe, überspringt aber weniger Fenster. Niedrig überspringt mehr Fenster, spart mehr CPU und blockiert mehr Fehlerkennungen, verpasst jedoch leise und sehr kurze Rufe. Außerdem ignoriert Niedrig Geräusche, die im hörbaren Bereich lauter sind, etwa Regen.",
         "options": {
           "high": "Hoch",
           "normal": "Normal",

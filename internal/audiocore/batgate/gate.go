@@ -1,7 +1,8 @@
 // Package batgate is a cheap signal check run before the bat models. It skips a
 // window when it holds no ultrasonic event at all, when its only events are
 // broadband clicks (impulses that raise every ultrasonic sub-band at once, such
-// as rain, crackle or electrical spikes), or when every ultrasonic event in it
+// as rain, crackle or electrical spikes) or sounds louder in the audible band
+// than in the ultrasonic one (rain splashes, at low sensitivity only), or when every ultrasonic event in it
 // repeats at the mains period (an interference pulse train locked to 50 or
 // 60 Hz) with nothing left once that repeating pattern is removed. Anything else
 // is passed to the models.
@@ -66,6 +67,14 @@ const (
 	tonalMaxFlatness  = 0.2     // an event frame this little flat is a few narrow peaks: a call, not noise
 	minClickBandHz    = 50000.0 // the click test needs a band at least this wide; on a narrower band a single sweep can cross every sub-band
 
+	// At low sensitivity a frame does not count either when its strongest
+	// ultrasonic bin is weaker than its strongest audible one, between
+	// audibleLowHz and audibleHighHz: a rain splash is loudest in the audible
+	// band, a bat call is not. A call fainter than the audible sound around it is
+	// lost too, so the other levels do without this test.
+	audibleLowHz  = 3000.0
+	audibleHighHz = 14000.0
+
 	residualFactor = 3.0 // a residual event must also exceed this many times the template near its phase, so pulse-to-pulse level jitter is not taken for a call
 
 	lockMinScore = 0.3 // share of the envelope variance a mains-period template must explain to call the window mains-locked
@@ -93,6 +102,7 @@ const (
 	ReasonDigitalSilence      = "digital silence"
 	ReasonNoEvent             = "no ultrasonic event"
 	ReasonClicksOnly          = "broadband clicks only"
+	ReasonAudibleOnly         = "audible noise only"
 	ReasonTonalEvent          = "few events, one tonal"
 	ReasonNotMainsLocked      = "events not mains-locked"
 	ReasonUpperEvent          = "event above 90 kHz"
@@ -107,19 +117,20 @@ type Sensitivity string
 const (
 	SensitivityHigh   Sensitivity = "high"   // keeps fainter calls, skips fewer windows
 	SensitivityNormal Sensitivity = "normal" // the default
-	SensitivityLow    Sensitivity = "low"    // skips more windows, misses faint calls
+	SensitivityLow    Sensitivity = "low"    // skips more windows, rain splashes included, misses faint calls
 )
 
-// thresholds returns the event factor, and whether a single tonal event frame is
-// enough to pass a window with fewer than minEventFrame events.
-func (s Sensitivity) thresholds() (factor float64, tonalRescue bool) {
+// thresholds returns the event factor, whether a single tonal event frame is
+// enough to pass a window with fewer than minEventFrame events, and whether
+// frames louder in the audible band are ignored.
+func (s Sensitivity) thresholds() (factor float64, tonalRescue, ignoreAudible bool) {
 	switch s {
 	case SensitivityHigh:
-		return eventFactorHigh, true
+		return eventFactorHigh, true, false
 	case SensitivityLow:
-		return eventFactorLow, false
+		return eventFactorLow, false, true
 	default:
-		return eventFactorNormal, true
+		return eventFactorNormal, true, false
 	}
 }
 
@@ -129,6 +140,7 @@ type Verdict struct {
 	Reason    string  // why, one of the Reason constants
 	Events    int     // event frames in the envelope, broadband clicks included
 	Clicks    int     // event frames that are broadband clicks, which do not count as events
+	Audible   int     // other event frames louder in the audible band, which do not count either
 	Residual  int     // event frames left after removing the mains-period template
 	LockScore float64 // share of envelope variance explained by the mains-period template (0..1)
 }
@@ -167,7 +179,7 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int, sensitivity S
 
 	// Sub-band powers are already relative to their window median.
 	env, hop := fr.env, fr.hop
-	limit, tonalRescue := sensitivity.thresholds()
+	limit, tonalRescue, ignoreAudible := sensitivity.thresholds()
 	var click []bool
 	if high-bandLowHz >= minClickBandHz {
 		// Marked from the lowest event factor whatever the sensitivity, so that a
@@ -175,12 +187,17 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int, sensitivity S
 		click = markClicks(env, fr.floor, fr.flat, fr.clipped, eventFactorHigh)
 	}
 	isClick := func(f int) bool { return click != nil && click[f] }
+	// ignored marks the frames that are no event: clicks and mostly audible sounds.
+	ignored := make([]bool, len(env))
+	for f := range ignored {
+		ignored[f] = isClick(f) || (ignoreAudible && fr.ultra[f] < fr.audible[f])
+	}
 	hopSec := float64(hop) / float64(sampleRate)
 	var v Verdict
 	// skip ends the check with a skip, unless the upper band holds an event the
 	// main band did not see. period is the mains period to discount, 0 for none.
 	skip := func(reason string, period float64) Verdict {
-		if n, _ := countResidualEvents(fr.upper, click, fr.flat, hopSec, period, limit); n >= minEventFrame {
+		if n, _ := countResidualEvents(fr.upper, ignored, fr.flat, hopSec, period, limit); n >= minEventFrame {
 			v.Reason = ReasonUpperEvent
 			return v
 		}
@@ -190,20 +207,26 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int, sensitivity S
 	for f, x := range env {
 		if x > limit {
 			v.Events++
-			if isClick(f) {
+			switch {
+			case isClick(f):
 				v.Clicks++
+			case ignored[f]:
+				v.Audible++
 			}
 		}
 	}
-	if v.Events-v.Clicks < minEventFrame {
+	if v.Events-v.Clicks-v.Audible < minEventFrame {
 		for f, x := range env {
-			if tonalRescue && x > limit && !isClick(f) && fr.flat[f] < tonalMaxFlatness {
+			if tonalRescue && x > limit && !ignored[f] && fr.flat[f] < tonalMaxFlatness {
 				v.Reason = ReasonTonalEvent
 				return v
 			}
 		}
 		if v.Events < minEventFrame {
 			return skip(ReasonNoEvent, 0)
+		}
+		if v.Audible > v.Clicks {
+			return skip(ReasonAudibleOnly, 0)
 		}
 		return skip(ReasonClicksOnly, 0)
 	}
@@ -242,7 +265,7 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int, sensitivity S
 	// so a pulse in one sub-band does not hide a call in another. As without
 	// mains noise, a single tonal frame is enough unless the sensitivity is low.
 	var tonal bool
-	v.Residual, tonal = countResidualEvents(fr.bands, click, fr.flat, hopSec, bestPeriod, limit)
+	v.Residual, tonal = countResidualEvents(fr.bands, ignored, fr.flat, hopSec, bestPeriod, limit)
 	if v.Residual >= minEventFrame || (tonalRescue && tonal) {
 		v.Reason = ReasonEventOverMains
 		return v
@@ -259,6 +282,8 @@ type frames struct {
 	floor   []float64   // weakest sub-band of each frame
 	flat    []float64   // spectral flatness over the whole band: geometric over arithmetic mean of the bin powers, 1 for a flat spectrum, near 0 for a few narrow peaks
 	clipped []bool      // frames peaking near the window's loudest level: possibly clipped
+	ultra   []float64   // strongest bin of each frame over the main and upper bands
+	audible []float64   // strongest bin of each frame in the audible band
 	hop     int         // STFT hop in samples
 }
 
@@ -282,6 +307,10 @@ func envelope(samples []float32, sampleRate int, high, upperHigh float64) (fr fr
 		bands[k] = make([]float64, numFrames)
 	}
 	flat := make([]float64, numFrames)
+	ultra := make([]float64, numFrames)
+	audible := make([]float64, numFrames)
+	audLo, audHi := int(audibleLowHz/binHz), int(audibleHighHz/binHz)
+	ultraHi := max(hi, min(int(upperHigh/binHz), plan.NumBins()-1))
 	peaks := make([]float32, numFrames)
 	var windowPeak float32
 	frame := make([]float32, frameSize)
@@ -298,6 +327,8 @@ func envelope(samples []float32, sampleRate int, high, upperHigh float64) (fr fr
 		}
 		windowPeak = max(windowPeak, peaks[f])
 		plan.PowerInto(power, frame, stft.NoPad)
+		ultra[f] = float64(slices.Max(power[lo : ultraHi+1]))
+		audible[f] = float64(slices.Max(power[audLo : audHi+1]))
 		var logSum, sum float64
 		for b := lo; b <= hi; b++ {
 			x := float64(power[b]) + flatnessFloor
@@ -353,7 +384,7 @@ func envelope(samples []float32, sampleRate int, high, upperHigh float64) (fr fr
 	for f, p := range peaks {
 		clipped[f] = p >= clipPeakShare*windowPeak
 	}
-	return frames{bands: bands, upper: upper, env: env, floor: floor, flat: flat, clipped: clipped, hop: hop}, ""
+	return frames{bands: bands, upper: upper, env: env, floor: floor, flat: flat, clipped: clipped, ultra: ultra, audible: audible, hop: hop}, ""
 }
 
 func abs32(x float32) float32 {

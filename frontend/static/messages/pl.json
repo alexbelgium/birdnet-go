@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Czułość filtra",
-        "helpText": "Wysoka zachowuje słabsze głosy, ale pomija mniej okien. Niska pomija więcej okien, co bardziej oszczędza procesor i blokuje więcej fałszywych wykryć, ale traci słabe i bardzo krótkie głosy.",
+        "helpText": "Wysoka zachowuje słabsze głosy, ale pomija mniej okien. Niska pomija więcej okien, co bardziej oszczędza procesor i blokuje więcej fałszywych wykryć, ale traci słabe i bardzo krótkie głosy. Ignoruje też dźwięki głośniejsze w paśmie słyszalnym, np. deszcz.",
         "options": {
           "high": "Wysoka",
           "normal": "Normalna",

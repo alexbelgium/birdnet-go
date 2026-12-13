@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Filtra jutība",
-        "helpText": "Augsta saglabā arī vājākus saucienus, bet izlaiž mazāk logu. Zema izlaiž vairāk logu, tādējādi vairāk taupot procesoru un bloķējot vairāk kļūdainu noteikšanu, bet vāji un ļoti īsi saucieni tiek palaisti garām.",
+        "helpText": "Augsta saglabā arī vājākus saucienus, bet izlaiž mazāk logu. Zema izlaiž vairāk logu, tādējādi vairāk taupot procesoru un bloķējot vairāk kļūdainu noteikšanu, bet vāji un ļoti īsi saucieni tiek palaisti garām. Tā ignorē arī skaņas, kas ir skaļākas dzirdamajā diapazonā, piemēram, lietu.",
         "options": {
           "high": "Augsta",
           "normal": "Normāla",

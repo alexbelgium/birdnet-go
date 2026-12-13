@@ -17,9 +17,9 @@ const batGateSummaryEvery = 500
 // batGateStats counts the gate decisions of one monitor and keeps its sample
 // buffer, reused from window to window (a 3 s window at 256 kHz is 3 MB).
 type batGateStats struct {
-	checked, skipped, noEvent, clicksOnly, mainsOnly, invalidRate int
-	samples                                                       []float32
-	rateWarned                                                    bool // the unusable source rate was already reported
+	checked, skipped, noEvent, clicksOnly, audibleOnly, mainsOnly, invalidRate int
+	samples                                                                    []float32
+	rateWarned                                                                 bool // the unusable source rate was already reported
 }
 
 // batGateSkips runs the pre-inference bat gate on one window and reports whether
@@ -76,6 +76,8 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 			st.mainsOnly++
 		case batgate.ReasonClicksOnly:
 			st.clicksOnly++
+		case batgate.ReasonAudibleOnly:
+			st.audibleOnly++
 		default:
 			st.noEvent++
 		}
@@ -91,6 +93,7 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 		logger.String("reason", v.Reason),
 		logger.Int("events", v.Events),
 		logger.Int("clicks", v.Clicks),
+		logger.Int("audible", v.Audible),
 		logger.Int("residual", v.Residual),
 		logger.Float64("lock_score", v.LockScore))
 
@@ -104,6 +107,7 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 			logger.Int("skipped", st.skipped),
 			logger.Int("no_event", st.noEvent),
 			logger.Int("clicks_only", st.clicksOnly),
+			logger.Int("audible_only", st.audibleOnly),
 			logger.Int("mains_only", st.mainsOnly),
 			logger.Int("invalid_rate", st.invalidRate))
 	}

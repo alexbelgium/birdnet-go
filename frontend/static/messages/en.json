@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Gate Sensitivity",
-        "helpText": "High keeps fainter calls but skips fewer windows. Low skips more windows, which saves more CPU and blocks more false positives, but misses faint and very short calls.",
+        "helpText": "High keeps fainter calls but skips fewer windows. Low skips more windows, which saves more CPU and blocks more false positives, but misses faint and very short calls. It also ignores sounds that are louder in the audible range, such as rain.",
         "options": {
           "high": "High",
           "normal": "Normal",

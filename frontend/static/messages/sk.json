@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Citlivosť filtra",
-        "helpText": "Vysoká zachová aj slabšie volania, ale preskočí menej okien. Nízka preskočí viac okien, čím ušetrí viac CPU a zablokuje viac falošných detekcií, slabé a veľmi krátke volania však uniknú.",
+        "helpText": "Vysoká zachová aj slabšie volania, ale preskočí menej okien. Nízka preskočí viac okien, čím ušetrí viac CPU a zablokuje viac falošných detekcií, slabé a veľmi krátke volania však uniknú. Ignoruje aj zvuky silnejšie v počuteľnom pásme, napríklad dážď.",
         "options": {
           "high": "Vysoká",
           "normal": "Normálna",

@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Sensibilità del filtro",
-        "helpText": "Alta conserva i richiami più deboli ma salta meno finestre. Bassa salta più finestre, risparmiando più CPU e bloccando più falsi positivi, ma perde i richiami deboli e molto brevi.",
+        "helpText": "Alta conserva i richiami più deboli ma salta meno finestre. Bassa salta più finestre, risparmiando più CPU e bloccando più falsi positivi, ma perde i richiami deboli e molto brevi. Ignora anche i suoni più forti nella banda udibile, come la pioggia.",
         "options": {
           "high": "Alta",
           "normal": "Normale",

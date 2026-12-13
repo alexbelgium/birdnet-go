@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Sensibilidade do filtro",
-        "helpText": "Alta mantém chamamentos mais fracos, mas ignora menos janelas. Baixa ignora mais janelas, o que poupa mais CPU e bloqueia mais falsos positivos, mas perde os chamamentos fracos e muito curtos.",
+        "helpText": "Alta mantém chamamentos mais fracos, mas ignora menos janelas. Baixa ignora mais janelas, o que poupa mais CPU e bloqueia mais falsos positivos, mas perde os chamamentos fracos e muito curtos. Também ignora sons mais fortes na gama audível, como a chuva.",
         "options": {
           "high": "Alta",
           "normal": "Normal",

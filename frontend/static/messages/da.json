@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Filterets følsomhed",
-        "helpText": "Høj bevarer svagere kald, men springer færre vinduer over. Lav springer flere vinduer over, hvilket sparer mere CPU og blokerer flere falske positiver, men overser svage og meget korte kald.",
+        "helpText": "Høj bevarer svagere kald, men springer færre vinduer over. Lav springer flere vinduer over, hvilket sparer mere CPU og blokerer flere falske positiver, men overser svage og meget korte kald. Den ignorerer også lyde, der er kraftigst i det hørbare område, f.eks. regn.",
         "options": {
           "high": "Høj",
           "normal": "Normal",

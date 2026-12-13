@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Citlivost filtru",
-        "helpText": "Vysoká zachová i slabší volání, ale přeskočí méně oken. Nízká přeskočí více oken, čímž ušetří více CPU a zablokuje více falešných detekcí, slabá a velmi krátká volání však uniknou.",
+        "helpText": "Vysoká zachová i slabší volání, ale přeskočí méně oken. Nízká přeskočí více oken, čímž ušetří více CPU a zablokuje více falešných detekcí, slabá a velmi krátká volání však uniknou. Také ignoruje zvuky silnější ve slyšitelném pásmu, například déšť.",
         "options": {
           "high": "Vysoká",
           "normal": "Normální",

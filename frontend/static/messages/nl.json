@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Gevoeligheid van het filter",
-        "helpText": "Hoog behoudt zwakkere roepen maar slaat minder vensters over. Laag slaat meer vensters over, wat meer CPU bespaart en meer fout-positieven blokkeert, maar mist zwakke en zeer korte roepen.",
+        "helpText": "Hoog behoudt zwakkere roepen maar slaat minder vensters over. Laag slaat meer vensters over, wat meer CPU bespaart en meer fout-positieven blokkeert, maar mist zwakke en zeer korte roepen. Ook negeert Laag geluiden die in het hoorbare bereik luider zijn, zoals regen.",
         "options": {
           "high": "Hoog",
           "normal": "Normaal",

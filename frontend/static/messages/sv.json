@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "Filtrets känslighet",
-        "helpText": "Hög behåller svagare läten men hoppar över färre fönster. Låg hoppar över fler fönster, vilket sparar mer CPU och blockerar fler falska positiva, men missar svaga och mycket korta läten.",
+        "helpText": "Hög behåller svagare läten men hoppar över färre fönster. Låg hoppar över fler fönster, vilket sparar mer CPU och blockerar fler falska positiva, men missar svaga och mycket korta läten. Den ignorerar också ljud som är starkare i det hörbara området, till exempel regn.",
         "options": {
           "high": "Hög",
           "normal": "Normal",

@@ -5876,7 +5876,7 @@
       },
       "batGateSensitivity": {
         "label": "A szűrő érzékenysége",
-        "helpText": "A magas a halkabb hívásokat is megtartja, de kevesebb ablakot hagy ki. Az alacsony több ablakot hagy ki, így jobban kíméli a processzort és több téves észlelést szűr ki, de a halk és nagyon rövid hívások kimaradnak.",
+        "helpText": "A magas a halkabb hívásokat is megtartja, de kevesebb ablakot hagy ki. Az alacsony több ablakot hagy ki, így jobban kíméli a processzort és több téves észlelést szűr ki, de a halk és nagyon rövid hívások kimaradnak. A hallható tartományban erősebb hangokat, például az esőt is figyelmen kívül hagyja.",
         "options": {
           "high": "Magas",
           "normal": "Normál",
