@@ -119,6 +119,7 @@
   import FalsePositiveFilterControl, {
     type FilterLevel,
   } from '$lib/desktop/components/forms/FalsePositiveFilterControl.svelte';
+  import Checkbox from '$lib/desktop/components/forms/Checkbox.svelte';
   import ToggleField from '$lib/desktop/components/forms/ToggleField.svelte';
   import SelectDropdown from '$lib/desktop/components/forms/SelectDropdown.svelte';
   import type { SelectOption } from '$lib/desktop/components/forms/SelectDropdown.types';
@@ -519,6 +520,11 @@
   });
   onDestroy(() => setValidationIssues(VALIDATION_ISSUE_KEYS, new Map()));
   let falsePositiveFilter = $derived($realtimeSettings?.falsePositiveFilter ?? { level: 0 });
+  let firstDailyConsensus = $derived({
+    enabled: $realtimeSettings?.firstDailyConsensus?.enabled ?? false,
+    batEnabled: $realtimeSettings?.firstDailyConsensus?.batEnabled ?? false,
+    trustedModels: $realtimeSettings?.firstDailyConsensus?.trustedModels ?? [],
+  });
   let bat = $derived(
     $batSettings ?? {
       enabled: false,
@@ -586,8 +592,18 @@
     falsePositiveFilter.level !== savedFpLevel || !sameOverlap(formOverlap, savedOverlap)
   );
   const falsePositiveChange: ChangePair = $derived({
-    original: { edited: false },
-    current: { edited: fpFilterEdited },
+    original: {
+      edited: false,
+      firstDailyConsensus: store.originalData.realtime?.firstDailyConsensus?.enabled ?? false,
+      batEnabled: store.originalData.realtime?.firstDailyConsensus?.batEnabled ?? false,
+      trustedModels: store.originalData.realtime?.firstDailyConsensus?.trustedModels ?? [],
+    },
+    current: {
+      edited: fpFilterEdited,
+      firstDailyConsensus: firstDailyConsensus.enabled,
+      batEnabled: firstDailyConsensus.batEnabled,
+      trustedModels: firstDailyConsensus.trustedModels,
+    },
   });
   const speciesNamesChange: ChangePair = $derived({
     original: { locale: store.originalData.birdnet?.locale },
@@ -1023,6 +1039,28 @@
         })
       );
     }
+  }
+
+  function updateFirstDailyConsensusEnabled(enabled: boolean) {
+    settingsActions.updateSection('realtime', {
+      firstDailyConsensus: { ...firstDailyConsensus, enabled },
+    });
+  }
+
+  function updateFirstDailyConsensusBatEnabled(batEnabled: boolean) {
+    settingsActions.updateSection('realtime', {
+      firstDailyConsensus: { ...firstDailyConsensus, batEnabled },
+    });
+  }
+
+  function toggleFirstDailyTrustedModel(id: string, trusted: boolean) {
+    const others = firstDailyConsensus.trustedModels.filter(m => m.toLowerCase() !== id);
+    settingsActions.updateSection('realtime', {
+      firstDailyConsensus: {
+        ...firstDailyConsensus,
+        trustedModels: trusted ? [...others, id] : others,
+      },
+    });
   }
 
   // ── False Positive Filter cadence readout ─────────────────────────────
@@ -2852,6 +2890,49 @@
             </p>
           </div>
         </SettingsNote>
+      {/if}
+
+      <!--
+        First Daily Detection Consensus. Copy is intentionally hard-coded English
+        rather than a t() key: this is a fork-local feature, and routing it through
+        i18n would mean editing en.json, all 15 other locale catalogues and the
+        generated types on every upstream sync. Keeping it self-contained trades
+        translation for a clean merge.
+      -->
+      <div class="mt-6">
+        <Checkbox
+          checked={firstDailyConsensus.enabled}
+          label="Require two models for a bird species' first detection of the day"
+          disabled={store.isLoading || store.isSaving}
+          helpText="Reduces false new-species entries at the cost of occasionally delaying a genuine first sighting. Only applies to species that at least two active models analyzing an audio source can identify, except while dynamic thresholding has lowered that species' threshold. Non-bird species, non-animal sounds, species only one model knows, and setups running a single bird model are not affected."
+          onchange={enabled => updateFirstDailyConsensusEnabled(enabled)}
+        />
+      </div>
+      <div class="mt-6">
+        <Checkbox
+          checked={firstDailyConsensus.batEnabled}
+          label="Require two models for a bat species' first detection of the day"
+          disabled={store.isLoading || store.isSaving}
+          helpText="Reduces false new-species entries at the cost of occasionally delaying a genuine first bat detection. Only applies to bat species that at least two active bat models analyzing an audio source can identify, except while dynamic thresholding has lowered that species' threshold. Species only one bat model knows and setups running a single bat model are not affected."
+          onchange={enabled => updateFirstDailyConsensusBatEnabled(enabled)}
+        />
+      </div>
+      {#if firstDailyConsensus.enabled || firstDailyConsensus.batEnabled}
+        <fieldset class="mt-6">
+          <legend class="text-sm">Models trusted without a second model</legend>
+          {#each getAvailableModels() as model (model.id)}
+            <Checkbox
+              checked={firstDailyConsensus.trustedModels.some(m => m.toLowerCase() === model.id)}
+              label={model.name}
+              disabled={store.isLoading || store.isSaving}
+              onchange={trusted => toggleFirstDailyTrustedModel(model.id, trusted)}
+            />
+          {/each}
+          <SettingsNote>
+            A first detection by a checked model needs no second model. Leave all unchecked to apply
+            the rule to every model.
+          </SettingsNote>
+        </fieldset>
       {/if}
     </SettingsSection>
 
