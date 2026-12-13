@@ -620,6 +620,10 @@
       batNighttimeOnly: store.originalData.bat?.nighttimeOnly,
       batUltrasonicFilter: store.originalData.bat?.ultrasonicFilter?.enabled ?? true,
       batDiscardUnlikely: store.originalData.bat?.ultrasonicFilter?.discardUnlikely ?? false,
+      batGate: store.originalData.bat?.gate?.models ?? [],
+      batGateDryRun: store.originalData.bat?.gate?.dryRun ?? false,
+      batGateMainsHz: store.originalData.bat?.gate?.mainsHz ?? 50,
+      batGateSensitivity: batGateLevel(store.originalData.bat?.gate?.sensitivity),
       batFPFilter: store.originalData.bat?.falsePositiveFilter?.level ?? 0,
       bsgBatStepFrames: hasBsgBatModel ? savedBsgBatStepFrames : undefined,
     },
@@ -628,6 +632,10 @@
       batNighttimeOnly: bat.nighttimeOnly,
       batUltrasonicFilter: bat.ultrasonicFilter?.enabled ?? true,
       batDiscardUnlikely: bat.ultrasonicFilter?.discardUnlikely ?? false,
+      batGate: bat.gate?.models ?? [],
+      batGateDryRun: bat.gate?.dryRun ?? false,
+      batGateMainsHz: bat.gate?.mainsHz ?? 50,
+      batGateSensitivity: batGateLevel(bat.gate?.sensitivity),
       batFPFilter: batFPLevel,
       bsgBatStepFrames: hasBsgBatModel ? bsgBatStepFrames : undefined,
     },
@@ -1596,6 +1604,34 @@
         ...bat.ultrasonicFilter,
         enabled: bat.ultrasonicFilter?.enabled ?? true,
         discardUnlikely: value,
+      },
+    });
+  }
+
+  // The backend reads any other value as normal.
+  function batGateLevel(value: string | undefined): string {
+    return value === 'high' || value === 'low' ? value : 'normal';
+  }
+
+  const batGateSensitivityOptions: SelectOption[] = $derived([
+    { value: 'high', label: t('analysis.detection.batGateSensitivity.options.high') },
+    { value: 'normal', label: t('analysis.detection.batGateSensitivity.options.normal') },
+    { value: 'low', label: t('analysis.detection.batGateSensitivity.options.low') },
+  ]);
+
+  function updateBatGate(patch: {
+    models?: string[];
+    dryRun?: boolean;
+    mainsHz?: number;
+    sensitivity?: string;
+  }) {
+    settingsActions.updateSection('bat', {
+      gate: {
+        models: bat.gate?.models ?? [],
+        dryRun: bat.gate?.dryRun ?? false,
+        mainsHz: bat.gate?.mainsHz ?? 50,
+        sensitivity: batGateLevel(bat.gate?.sensitivity),
+        ...patch,
       },
     });
   }
@@ -3141,6 +3177,47 @@
             onUpdate={updateBatDiscardUnlikely}
           />
         {/if}
+        <div class="py-4">
+          <p class="font-medium">{t('analysis.detection.batGate.label')}</p>
+          <p class="text-sm">{t('analysis.detection.batGate.helpText')}</p>
+          {#each getAvailableModels().filter(m => m.category === 'bat' && m.registryId) as model (model.id)}
+            {@const id = model.registryId ?? ''}
+            <ToggleField
+              className="py-4 pl-6"
+              value={(bat.gate?.models ?? []).includes(id)}
+              label={model.name}
+              description=""
+              disabled={store.isLoading || store.isSaving}
+              onUpdate={(v: boolean) =>
+                updateBatGate({
+                  models: v
+                    ? [...new Set([...(bat.gate?.models ?? []), id])]
+                    : (bat.gate?.models ?? []).filter(m => m !== id),
+                })}
+            />
+          {/each}
+          <div class="py-4 pl-6">
+            <SelectDropdown
+              options={batGateSensitivityOptions}
+              value={batGateLevel(bat.gate?.sensitivity)}
+              label={t('analysis.detection.batGateSensitivity.label')}
+              helpText={t('analysis.detection.batGateSensitivity.helpText')}
+              disabled={store.isLoading || store.isSaving}
+              variant="select"
+              size="md"
+              groupBy={false}
+              onChange={value => updateBatGate({ sensitivity: firstValue(value) })}
+            />
+          </div>
+          <ToggleField
+            className="py-4 pl-6"
+            value={bat.gate?.dryRun ?? false}
+            label={t('analysis.detection.batGateDryRun.label')}
+            description={t('analysis.detection.batGateDryRun.helpText')}
+            disabled={store.isLoading || store.isSaving}
+            onUpdate={(v: boolean) => updateBatGate({ dryRun: v })}
+          />
+        </div>
       </div>
 
       <div

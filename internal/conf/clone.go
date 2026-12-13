@@ -55,6 +55,7 @@ func CloneSettings(src *Settings) *Settings {
 
 	// Models.
 	dst.Models.Enabled = slices.Clone(src.Models.Enabled)
+	dst.Bat.Gate.Models = slices.Clone(src.Bat.Gate.Models)
 
 	// Realtime.Audio.
 	dst.Realtime.Audio.Sources = cloneAudioSources(src.Realtime.Audio.Sources)

@@ -1492,6 +1492,17 @@ type BatConfig struct {
 	NighttimeOnly       bool                        `yaml:"nighttimeonly" json:"nighttimeOnly"`                         // restrict bat detection to nighttime (civil dusk to civil dawn)
 	FalsePositiveFilter FalsePositiveFilterSettings `yaml:"falsepositivefilter" json:"falsePositiveFilter"`             // false positive filtering for bat detections (level 0-5)
 	UltrasonicFilter    UltrasonicFilterConfig      `yaml:"ultrasonicfilter" json:"ultrasonicFilter"`                   // post-detection ultrasonic validation filter
+	Gate                BatGateConfig               `yaml:"gate" json:"gate"`                                           // pre-inference gate for selected bat models
+}
+
+// BatGateConfig controls the signal check run before selected bat models. It skips
+// windows with no ultrasonic event, or whose only events repeat at the mains
+// period (interference locked to 50/60 Hz).
+type BatGateConfig struct {
+	Models      []string `yaml:"models" json:"models"`           // classifier registry IDs; empty disables the gate
+	DryRun      bool     `yaml:"dryrun" json:"dryRun"`           // log signal rejections without blocking valid-rate audio
+	MainsHz     int      `yaml:"mainshz" json:"mainsHz"`         // mains frequency of the interference, 50 or 60
+	Sensitivity string   `yaml:"sensitivity" json:"sensitivity"` // high, normal or low; anything else means normal
 }
 
 // UltrasonicFilterConfig controls the post-detection ultrasonic validation filter for bat detections.
