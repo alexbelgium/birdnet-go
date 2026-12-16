@@ -11,7 +11,7 @@ All classifiers are peers: you can run a single classifier on an audio source or
 | **BirdNET+ v3.0**          | Model Gallery add-on | 11,709 species (birds, amphibians, insects, mammals) + 16 non-animal classes | 5 s / 32 kHz  | **Recommended for most users** (requires BirdNET-Go `20261122`+)     |
 | **Google Perch v2**        | Model Gallery add-on | 14,795 species (birds, insects, amphibians, mammals)                         | 5 s / 32 kHz  | Broad multi-taxa coverage and cross-model confirmation               |
 | **BirdNET v2.4**           | Built-in             | 6,522 bird species                                                           | 3 s / 48 kHz  | Lightest option; lower-powered hardware or peer model in multi-model |
-| **BattyBirdNET**           | Model Gallery add-on | 11 regional bat models                                                       | Ultrasonic    | Bat detection at 96 kHz+ (192 kHz recommended)                       |
+| **BattyBirdNET**           | Model Gallery add-on | 12 regional bat models                                                       | Ultrasonic    | Bat detection at 96 kHz+ (192 kHz recommended)                       |
 | **BSG-BAT** (experimental) | Model Gallery add-on | 21 European bat species                                                      | Ultrasonic    | European bat detection at 192 kHz+ (384 kHz recommended)             |
 
 ## BirdNET+ v3.0 (Recommended)
@@ -38,7 +38,7 @@ All classifiers are peers: you can run a single classifier on an audio source or
 
 ## Bat Classifiers
 
-For ultrasonic bat detection (Linux with an ultrasonic-capable microphone), the Model Gallery provides **BattyBirdNET** (11 regional models; 96 kHz minimum, 192 kHz recommended) and **BSG-BAT** (experimental, 21 European bat species; 192 kHz minimum, 384 kHz recommended). See [Ultrasonic Microphones](ultrasonic-microphones.md) and [Audio Formats](audio-formats.md) for setup details.
+For ultrasonic bat detection (Linux with an ultrasonic-capable microphone), the Model Gallery provides **BattyBirdNET** (12 regional models; 96 kHz minimum, 192 kHz recommended) and **BSG-BAT** (experimental, 21 European bat species; 192 kHz minimum, 384 kHz recommended). See [Ultrasonic Microphones](ultrasonic-microphones.md) and [Audio Formats](audio-formats.md) for setup details.
 
 ## Hardware Sizing and Multi-Model Capacity
 
