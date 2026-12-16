@@ -275,6 +275,17 @@ describe('AnalysisSettingsPage BSG-BAT analysis step', () => {
       expect(stepInput()).toHaveValue(300);
     });
 
+    it('is shown for another catalog entry on the BSG-BAT registry (BSG-BAT Belgium)', async () => {
+      seedSection('bsgbat', { threshold: 0.5, stepFrames: 300 });
+      vi.mocked(modelsApi.fetchCatalog).mockResolvedValue({
+        catalog: [{ ...batCatalogEntry('bsg-bat-belgium'), registryId: 'BSG_BAT' }],
+      });
+      render(AnalysisSettingsPage);
+      await screen.findByText(BAT_TITLE);
+
+      expect(stepInput()).toHaveValue(300);
+    });
+
     it.each([
       { name: 'a saved 0', section: { threshold: 0.5, stepFrames: 0 } },
       { name: 'no saved step', section: { threshold: 0.5 } },
