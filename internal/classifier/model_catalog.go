@@ -1027,6 +1027,10 @@ func batCatalogEntry(id, name, region string, speciesCount int, fileRegion strin
 // batBelgiumCatalogEntry returns the BattyBirdNET Belgium entry. Its head and
 // labels are hosted in their own Hugging Face repo; only the shared embeddings
 // file comes from the BattyBirdNET repo.
+//
+// Each build has its own model file name, so an installed older build is
+// recognised by its file and offered the current one as an update. The labels
+// file is the same in every build.
 func batBelgiumCatalogEntry() CatalogEntry {
 	const (
 		id           = "battybirdnet-belgium"
@@ -1035,13 +1039,25 @@ func batBelgiumCatalogEntry() CatalogEntry {
 		repo         = author + "/BattyBirdNET-Belgium"
 		modelCard    = "https://huggingface.co/" + repo
 		speciesCount = 17
-		modelFile    = "BattyBirdNET-Belgium-256kHz_fp32.onnx"
-		modelSHA256  = "9d3eb1a59c6d5fd2cbc017217fa77be1f73517fe4753edbd74d0e26f2b6ff141"
-		modelSize    = 5335379
 		labelsFile   = "BattyBirdNET-Belgium-256kHz_Labels.txt"
 		labelsSHA256 = "3cc2fe3d692c1aa63b9e5ce67ce873486ac481f1b1ebf0cd0b18f91cb3f3257f"
 		labelsSize   = 665
+		// Build 8, the offered build.
+		modelFile   = "BattyBirdNET-Belgium-256kHz_b8_fp32.onnx"
+		modelSHA256 = "cd73199d8c17f2c4d28e43536a1505b761d3b45b016e706d964aae543a89d42d"
+		modelSize   = 5420425
+		// Build 6, published before build 8 under the unversioned file name.
+		b6ModelFile   = "BattyBirdNET-Belgium-256kHz_fp32.onnx"
+		b6ModelSHA256 = "9d3eb1a59c6d5fd2cbc017217fa77be1f73517fe4753edbd74d0e26f2b6ff141"
+		b6ModelSize   = 5335379
 	)
+	files := func(model, sha string, size int64) []CatalogFile {
+		return []CatalogFile{
+			{RemotePath: model, LocalName: model, Role: RoleModel, SHA256: sha, SizeBytes: size},
+			{RemotePath: labelsFile, LocalName: labelsFile, Role: RoleLabels, SHA256: labelsSHA256, SizeBytes: labelsSize},
+			batEmbeddingsFile(battyBirdNETEmbeddingsRepo),
+		}
+	}
 	return CatalogEntry{
 		ID:   id,
 		Name: "BattyBirdNET " + region,
@@ -1053,15 +1069,31 @@ func batBelgiumCatalogEntry() CatalogEntry {
 		Category:        CategoryBat,
 		Region:          region,
 		SpeciesCount:    speciesCount,
-		Version:         "1.0",
+		Version:         "2.0",
 		RegistryID:      RegistryIDBat,
 		RequiresONNX:    true,
 		UpstreamURL:     modelCard,
 		HuggingFaceRepo: repo,
-		Files: []CatalogFile{
-			{RemotePath: modelFile, LocalName: modelFile, Role: RoleModel, SHA256: modelSHA256, SizeBytes: modelSize},
-			{RemotePath: labelsFile, LocalName: labelsFile, Role: RoleLabels, SHA256: labelsSHA256, SizeBytes: labelsSize},
-			batEmbeddingsFile(battyBirdNETEmbeddingsRepo),
+		// Files stays empty: the catalog layer resolves it from the default variant.
+		Variants: []CatalogVariant{
+			{
+				ID:           "fp32-b8",
+				Precision:    "fp32",
+				SpeciesCount: speciesCount,
+				Default:      true,
+				Files:        files(modelFile, modelSHA256, modelSize),
+			},
+			{
+				// Build 6, kept so an installed build 6 is still recognised and
+				// offered build 8.
+				ID:           "fp32",
+				Precision:    "fp32",
+				SpeciesCount: speciesCount,
+				Legacy:       true,
+				SupersededBy: "fp32-b8",
+				Version:      "1.0",
+				Files:        files(b6ModelFile, b6ModelSHA256, b6ModelSize),
+			},
 		},
 	}
 }

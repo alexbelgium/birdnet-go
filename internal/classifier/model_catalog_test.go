@@ -366,7 +366,8 @@ func TestCatalogByCategory(t *testing.T) {
 func TestEmbeddedCatalog_BatEntriesHaveEmbeddingsFile(t *testing.T) {
 	t.Parallel()
 
-	for _, entry := range EmbeddedCatalog {
+	// Resolved: a variant entry (BattyBirdNET Belgium) keeps its files in its variants.
+	for _, entry := range resolveVariantDefaults(EmbeddedCatalog) {
 		// BSG-BAT takes a spectrogram, not BirdNET embeddings, so it has no
 		// embeddings file.
 		if entry.Category != CategoryBat || entry.RegistryID != RegistryIDBat {
