@@ -679,6 +679,7 @@ var EmbeddedCatalog = []CatalogEntry{
 
 	// Bat models (BSG-BAT, then the BattyBirdNET family)
 	bsgBatCatalogEntry(),
+	bsgBatBelgiumCatalogEntry(),
 	batSpotCatalogEntry(),
 	batCatalogEntry("battybirdnet-bavaria", "BattyBirdNET Bavaria", "Bavaria", 32, "Bavaria", false,
 		batFileChecksums{"7ee3936621d180b9fe42f3732703339662b154135ce205f711797bca7daa44ea", 131827, "ff4a3f9a351f202c8712c807c6bb8b29df0b1c75ddab48e543ec76a88a42715c", 966}),
@@ -973,6 +974,49 @@ func bsgBatCatalogEntry() CatalogEntry {
 				},
 				Files: files,
 			},
+		},
+	}
+}
+
+// bsgBatBelgiumCatalogEntry returns the BSG-BAT Belgium entry: BSG-BAT v0.21 r1
+// fine-tuned on Belgian recordings (17 species plus Background). It runs on the
+// BSG-BAT path (same front end and input), so it installs into the BSG-BAT model
+// and label paths; the 17 + 1 outputs are read from its label file.
+func bsgBatBelgiumCatalogEntry() CatalogEntry {
+	const (
+		id           = "bsg-bat-belgium"
+		author       = "alexbelgium"
+		repo         = author + "/BSG-BAT-Belgium"
+		modelCard    = "https://huggingface.co/" + repo
+		speciesCount = 17
+		modelFile    = "BSG-BAT-Belgium-E2full_fp32.onnx"
+		modelSHA256  = "dee82af51e0b69508e75b318013fee0329505a277ec1cb0d394e80f08cde30c0"
+		modelSize    = 83097638
+		labelsFile   = "BSG-BAT-Belgium-E2full_fp32_Labels.txt"
+		labelsSHA256 = "d90684af4edbea28eab799418f82e3f7b9f162642c19c0271e977b6f31216a37"
+		labelsSize   = 676
+	)
+	return CatalogEntry{
+		ID:   id,
+		Name: "BSG-BAT Belgium",
+		Description: "BSG-BAT (bsg-bat team, https://doi.org/10.5281/zenodo.15495676) fine-tuned for 17 Belgian bat species. " +
+			"Experimental. It needs a capture rate of at least 192 kHz. Suggested thresholds: 0.8 in general, " +
+			"about 0.57 on 192 kHz recorders. Data, credits and limits are documented on the Hugging Face model card.",
+		Author:          author,
+		License:         battyBirdNETLicense,
+		CommercialUse:   false,
+		Category:        CategoryBat,
+		Region:          "Belgium",
+		Channel:         ChannelExperimental,
+		SpeciesCount:    speciesCount,
+		Version:         "1.0",
+		RegistryID:      RegistryIDBSGBat,
+		RequiresONNX:    true,
+		UpstreamURL:     modelCard,
+		HuggingFaceRepo: repo,
+		Files: []CatalogFile{
+			{RemotePath: modelFile, LocalName: modelFile, Role: RoleModel, SHA256: modelSHA256, SizeBytes: modelSize},
+			{RemotePath: labelsFile, LocalName: labelsFile, Role: RoleLabels, SHA256: labelsSHA256, SizeBytes: labelsSize},
 		},
 	}
 }
