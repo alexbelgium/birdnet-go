@@ -187,12 +187,14 @@ function batCatalogEntry(id: string): CatalogEntry {
   };
 }
 
-async function renderWithCatalog(...ids: string[]) {
-  vi.mocked(modelsApi.fetchCatalog).mockResolvedValue({
-    catalog: ids.map(id => batCatalogEntry(id)),
-  });
+async function renderWithEntries(catalog: CatalogEntry[]) {
+  vi.mocked(modelsApi.fetchCatalog).mockResolvedValue({ catalog });
   render(AnalysisSettingsPage);
   await screen.findByText(BAT_TITLE);
+}
+
+async function renderWithCatalog(...ids: string[]) {
+  await renderWithEntries(ids.map(id => batCatalogEntry(id)));
 }
 
 function descriptionOf(tab: HTMLElement): string {
@@ -277,11 +279,7 @@ describe('AnalysisSettingsPage BSG-BAT analysis step', () => {
 
     it('is shown for another catalog entry on the BSG-BAT registry (BSG-BAT Belgium)', async () => {
       seedSection('bsgbat', { threshold: 0.5, stepFrames: 300 });
-      vi.mocked(modelsApi.fetchCatalog).mockResolvedValue({
-        catalog: [{ ...batCatalogEntry('bsg-bat-belgium'), registryId: 'BSG_BAT' }],
-      });
-      render(AnalysisSettingsPage);
-      await screen.findByText(BAT_TITLE);
+      await renderWithEntries([{ ...batCatalogEntry('bsg-bat-belgium'), registryId: 'BSG_BAT' }]);
 
       expect(stepInput()).toHaveValue(300);
     });
@@ -523,6 +521,28 @@ describe('AnalysisSettingsPage BSG-BAT analysis step', () => {
       await renderWithCatalog(BATSPOT_CATALOG_ID);
 
       expect(paramsFor(`${BAT}.detectionCount`).at(-1)).toMatchObject({ count: '4' });
+    });
+
+    it('sorts entries into families by registry ID, not catalog ID', async () => {
+      seedBatLevel(STRICT);
+      seedSection('bsgbat', { threshold: 0.5, stepFrames: 512 });
+      await renderWithEntries([
+        { ...batCatalogEntry('bat-belgium'), registryId: 'Bat' },
+        { ...batCatalogEntry('bsg-bat-belgium'), registryId: 'BSG_BAT' },
+        { ...batCatalogEntry('batspot-other'), registryId: 'BATSPOT' },
+      ]);
+
+      expect(paramsFor(`${BAT}.detectionCount`).at(-1)).toMatchObject({
+        count: 'BattyBirdNET: 3 / BSG-BAT: 4 / BatSpot: 4',
+      });
+    });
+
+    it('ignores the catalog ID when the entry carries a different registry ID', async () => {
+      seedBatLevel(STRICT);
+      await renderWithEntries([{ ...batCatalogEntry(BSG_BAT_CATALOG_ID), registryId: 'Bat' }]);
+
+      expect(paramsFor(`${BAT}.detectionCount`).at(-1)).toMatchObject({ count: '3' });
+      expect(screen.queryByLabelText(STEP_LABEL)).toBeNull();
     });
 
     it('names each installed bat model with its own count', async () => {

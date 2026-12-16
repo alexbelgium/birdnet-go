@@ -214,7 +214,7 @@
    * Registry IDs of the same families (classifier.RegistryIDBSGBat / RegistryIDBatSpot).
    * Several catalog entries can share one registry ID (for example the BSG-BAT Belgium
    * fine-tune runs on the BSG-BAT front end and loader), so a family is matched by its
-   * registry ID, with the catalog ID kept as a fallback for an entry that carries none.
+   * registry ID; the catalog ID is used only for an entry that carries no registry ID.
    */
   const BSG_BAT_REGISTRY_ID = 'BSG_BAT';
   const BATSPOT_REGISTRY_ID = 'BATSPOT';
@@ -554,10 +554,13 @@
   // The bat card (schedule, ultrasonic and false positive filters) is shared by every bat model.
   // Each bat model has its own threshold, shown only while that model is installed.
   const hasBatModel = $derived(catalog.some(e => e.installed && e.category === 'bat'));
+  /** Match by registry ID when the entry carries one, else by catalog ID. */
+  const isFamilyEntry = (e: CatalogEntry, registryId: string, catalogId: string) =>
+    e.registryId ? e.registryId === registryId : e.id === catalogId;
   const isBsgBatEntry = (e: CatalogEntry) =>
-    e.registryId === BSG_BAT_REGISTRY_ID || e.id === BSG_BAT_CATALOG_ID;
+    isFamilyEntry(e, BSG_BAT_REGISTRY_ID, BSG_BAT_CATALOG_ID);
   const isBatSpotEntry = (e: CatalogEntry) =>
-    e.registryId === BATSPOT_REGISTRY_ID || e.id === BATSPOT_CATALOG_ID;
+    isFamilyEntry(e, BATSPOT_REGISTRY_ID, BATSPOT_CATALOG_ID);
   const hasBsgBatModel = $derived(catalog.some(e => e.installed && isBsgBatEntry(e)));
   const hasBattyBirdNetModel = $derived(
     catalog.some(

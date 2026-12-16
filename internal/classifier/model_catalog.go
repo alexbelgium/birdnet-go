@@ -1000,8 +1000,10 @@ func bsgBatBelgiumCatalogEntry() CatalogEntry {
 		ID:   id,
 		Name: "BSG-BAT Belgium",
 		Description: "BSG-BAT (bsg-bat team, https://doi.org/10.5281/zenodo.15495676) fine-tuned for 17 Belgian bat species. " +
-			"Experimental. It needs a capture rate of at least 192 kHz. Suggested thresholds: 0.8 in general, " +
-			"about 0.57 on 192 kHz recorders. Data, credits and limits are documented on the Hugging Face model card.",
+			"Experimental. It needs a capture rate of at least 192 kHz. Suggested starting thresholds (from cross-validation, " +
+			"not yet checked on the final weights): 0.8 in general, " +
+			"about 0.57 as calibrated on the author's own 192 kHz recorders. Data, credits and limits are documented on " +
+			"the Hugging Face model card.",
 		Author:          author,
 		License:         battyBirdNETLicense,
 		CommercialUse:   false,
