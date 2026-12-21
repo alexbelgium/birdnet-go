@@ -1042,10 +1042,14 @@ func batBelgiumCatalogEntry() CatalogEntry {
 		labelsFile   = "BattyBirdNET-Belgium-256kHz_Labels.txt"
 		labelsSHA256 = "3cc2fe3d692c1aa63b9e5ce67ce873486ac481f1b1ebf0cd0b18f91cb3f3257f"
 		labelsSize   = 665
-		// Build 8, the offered build.
-		modelFile   = "BattyBirdNET-Belgium-256kHz_b8_fp32.onnx"
-		modelSHA256 = "cd73199d8c17f2c4d28e43536a1505b761d3b45b016e706d964aae543a89d42d"
-		modelSize   = 5420425
+		// Build 9, the offered build.
+		modelFile   = "BattyBirdNET-Belgium-256kHz_b9_fp32.onnx"
+		modelSHA256 = "e52c605953911699e5b55c0091926f723683df5733cf5624af63da6b008ff35b"
+		modelSize   = 6487433
+		// Build 8, published before build 9.
+		b8ModelFile   = "BattyBirdNET-Belgium-256kHz_b8_fp32.onnx"
+		b8ModelSHA256 = "cd73199d8c17f2c4d28e43536a1505b761d3b45b016e706d964aae543a89d42d"
+		b8ModelSize   = 5420425
 		// Build 6, published before build 8 under the unversioned file name.
 		b6ModelFile   = "BattyBirdNET-Belgium-256kHz_fp32.onnx"
 		b6ModelSHA256 = "9d3eb1a59c6d5fd2cbc017217fa77be1f73517fe4753edbd74d0e26f2b6ff141"
@@ -1069,7 +1073,7 @@ func batBelgiumCatalogEntry() CatalogEntry {
 		Category:        CategoryBat,
 		Region:          region,
 		SpeciesCount:    speciesCount,
-		Version:         "2.0",
+		Version:         "3.0",
 		RegistryID:      RegistryIDBat,
 		RequiresONNX:    true,
 		UpstreamURL:     modelCard,
@@ -1077,20 +1081,32 @@ func batBelgiumCatalogEntry() CatalogEntry {
 		// Files stays empty: the catalog layer resolves it from the default variant.
 		Variants: []CatalogVariant{
 			{
-				ID:           "fp32-b8",
+				ID:           "fp32-b9",
 				Precision:    "fp32",
 				SpeciesCount: speciesCount,
 				Default:      true,
 				Files:        files(modelFile, modelSHA256, modelSize),
 			},
 			{
+				// Build 8, kept so an installed build 8 is still recognised and
+				// offered build 9.
+				ID:           "fp32-b8",
+				Precision:    "fp32",
+				SpeciesCount: speciesCount,
+				Legacy:       true,
+				SupersededBy: "fp32-b9",
+				Version:      "2.0",
+				Files:        files(b8ModelFile, b8ModelSHA256, b8ModelSize),
+			},
+			{
 				// Build 6, kept so an installed build 6 is still recognised and
-				// offered build 8.
+				// offered build 9. An update is a single step to a non-legacy
+				// variant, so it points at build 9 directly.
 				ID:           "fp32",
 				Precision:    "fp32",
 				SpeciesCount: speciesCount,
 				Legacy:       true,
-				SupersededBy: "fp32-b8",
+				SupersededBy: "fp32-b9",
 				Version:      "1.0",
 				Files:        files(b6ModelFile, b6ModelSHA256, b6ModelSize),
 			},
