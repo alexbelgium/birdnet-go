@@ -1,35 +1,3 @@
-<script module lang="ts">
-  // Session-scoped cache of full detection histories so re-opening the modal
-  // for a species (or switching ranges) never refetches.
-  interface FullSeries {
-    byDate: Map<string, number>;
-    firstMs: number | null;
-  }
-
-  const historyCache = new Map<string, FullSeries>();
-  const HISTORY_CACHE_MAX = 20;
-
-  // Bumped by every invalidation so a request that was already in flight when
-  // the cache was dropped cannot repopulate it with pre-change data.
-  let cacheGeneration = 0;
-
-  /**
-   * Drops cached histories so the next open refetches. Call after detections
-   * change (refresh, delete, review). Without a name every species is dropped.
-   */
-  export function invalidateSpeciesHistory(scientificName?: string): void {
-    cacheGeneration += 1;
-    if (scientificName === undefined) {
-      historyCache.clear();
-      return;
-    }
-    const prefix = `${scientificName}|`;
-    for (const key of [...historyCache.keys()]) {
-      if (key.startsWith(prefix)) historyCache.delete(key);
-    }
-  }
-</script>
-
 <script lang="ts">
   // Self-contained species detection-history modal, opened from the daily
   // summary detail card on both mobile and desktop.
@@ -64,6 +32,11 @@
     fullDayLabel,
     topRoundedBarPath,
   } from '../../utils/speciesHistory';
+
+  interface FullSeries {
+    byDate: Map<string, number>;
+    firstMs: number | null;
+  }
 
   interface Props {
     scientificName: string;
@@ -133,19 +106,13 @@
   }
 
   // Full-history fetch: one request serves every range once it lands, making
-  // later range switches instant. Cached across modal opens.
+  // later range switches instant. Fetched on every open, because detections can be
+  // added, deleted or reviewed at any time.
   $effect(() => {
     void retryToken;
-    const key = `${scientificName}|${selectedDate}`;
     fullError = false;
-    const cached = historyCache.get(key);
-    if (cached) {
-      fullData = cached;
-      return;
-    }
     fullData = null;
     const controller = new AbortController();
-    const generation = cacheGeneration;
     fetchSeries(ALL_TIME_START, selectedDate, controller.signal)
       .then(list => {
         let firstMs: number | null = null;
@@ -155,15 +122,7 @@
             if (firstMs === null || ms < firstMs) firstMs = ms;
           }
         }
-        const series: FullSeries = { byDate: toByDate(list), firstMs };
-        if (generation === cacheGeneration) {
-          historyCache.set(key, series);
-          if (historyCache.size > HISTORY_CACHE_MAX) {
-            const oldest = historyCache.keys().next().value;
-            if (oldest !== undefined) historyCache.delete(oldest);
-          }
-        }
-        fullData = series;
+        fullData = { byDate: toByDate(list), firstMs };
       })
       .catch(() => {
         if (!controller.signal.aborted) fullError = true;
@@ -392,10 +351,10 @@
   ontouchstart={stopTouch}
   ontouchend={stopTouch}
 >
-  {#snippet header()}
+  {#snippet header({ titleId })}
     <div class="hist-header">
       <div class="hist-titles">
-        <h3 id="modal-title" class="hist-title">
+        <h3 id={titleId} class="hist-title">
           {dialogTitle}
         </h3>
         <span class="hist-subtitle">{subtitle}</span>
@@ -534,16 +493,14 @@
         </div>
         {#if displayed.showAvg}
           <div class="hist-legend">
-            <span class="hist-legend-item"
-              ><span class="hist-swatch-bar"></span>{t(
-                'dashboard.dailySummary.history.daily'
-              )}</span
-            >
-            <span class="hist-legend-item"
-              ><span class="hist-swatch-avg"></span>{t(
+            <span class="hist-legend-item">
+              <span class="hist-swatch-bar"></span>{t('dashboard.dailySummary.history.daily')}
+            </span>
+            <span class="hist-legend-item">
+              <span class="hist-swatch-avg"></span>{t(
                 'dashboard.dailySummary.history.movingAverage'
-              )}</span
-            >
+              )}
+            </span>
           </div>
         {/if}
       {/if}

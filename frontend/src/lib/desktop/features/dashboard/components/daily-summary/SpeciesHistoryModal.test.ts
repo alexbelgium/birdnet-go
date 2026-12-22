@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
-import SpeciesHistoryModal, { invalidateSpeciesHistory } from './SpeciesHistoryModal.svelte';
+import SpeciesHistoryModal from './SpeciesHistoryModal.svelte';
 import en from '../../../../../../../static/messages/en.json';
 import { parsePlural } from '$lib/i18n/pluralParser';
 
@@ -103,19 +103,20 @@ describe('SpeciesHistoryModal', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('reopens instantly from the session cache without any network request', async () => {
-    const { unmount } = renderModal({ scientificName: 'Cached species' });
+  it('refetches on reopen so changed detections are never shown stale', async () => {
+    const { unmount } = renderModal({ scientificName: 'Reopened species' });
     await waitFor(() => {
       expect(screen.getByText('8 detections · last 30 days')).toBeInTheDocument();
     });
     unmount();
-    fetchMock.mockClear();
 
-    renderModal({ scientificName: 'Cached species' });
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(apiResponse([...SERIES, { date: '2026-07-06', count: 1 }]))
+    );
+    renderModal({ scientificName: 'Reopened species' });
     await waitFor(() => {
-      expect(screen.getByText('8 detections · last 30 days')).toBeInTheDocument();
+      expect(screen.getByText('9 detections · last 30 days')).toBeInTheDocument();
     });
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('shows the empty state with a longer-range hint when the period has no detections', async () => {
@@ -161,49 +162,6 @@ describe('SpeciesHistoryModal', () => {
     renderModal({ scientificName: 'Escape species', onClose });
     await fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
-  });
-
-  it('refetches after invalidateSpeciesHistory drops the cached series', async () => {
-    const { unmount } = renderModal({ scientificName: 'Invalidated species' });
-    await waitFor(() => {
-      expect(screen.getByText('8 detections · last 30 days')).toBeInTheDocument();
-    });
-    unmount();
-    invalidateSpeciesHistory('Invalidated species');
-    fetchMock.mockClear();
-
-    renderModal({ scientificName: 'Invalidated species' });
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalled();
-    });
-  });
-
-  it('does not let a request in flight during invalidation repopulate the cache', async () => {
-    let release: (() => void) | undefined;
-    fetchMock.mockImplementation(
-      () =>
-        new Promise<Response>(resolve => {
-          release = () => resolve(apiResponse(SERIES));
-        })
-    );
-    const { unmount } = renderModal({ scientificName: 'Racing species' });
-    await waitFor(() => {
-      expect(release).toBeDefined();
-    });
-    invalidateSpeciesHistory('Racing species');
-    // Resolve every pending request after the invalidation.
-    fetchMock.mockImplementation(() => Promise.resolve(apiResponse(SERIES)));
-    release?.();
-    await waitFor(() => {
-      expect(screen.getByText('8 detections · last 30 days')).toBeInTheDocument();
-    });
-    unmount();
-    fetchMock.mockClear();
-
-    renderModal({ scientificName: 'Racing species' });
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalled();
-    });
   });
 
   it('uses the singular form for a single detection', async () => {

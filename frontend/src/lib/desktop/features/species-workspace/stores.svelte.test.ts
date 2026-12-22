@@ -5,10 +5,6 @@ import { createLayoutStore, LAYOUT_CACHE_KEY } from './layout.svelte';
 import { BEST_BATCH_SIZE, createWorkspaceData, type WorkspaceApi } from './workspaceData.svelte';
 import type { WorkspaceLayout } from './types';
 
-vi.mock(
-  '$lib/desktop/features/dashboard/components/daily-summary/SpeciesHistoryModal.svelte',
-  () => ({ invalidateSpeciesHistory: vi.fn() })
-);
 vi.mock('$lib/stores/excludedSpecies.svelte', () => ({ hydrateExcludedSpecies: vi.fn() }));
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -290,20 +286,50 @@ describe('layout store', () => {
     expect(store.saveError).toBe(true);
   });
 
-  it('applies only the newest save when saves overlap', async () => {
-    const replies: Array<(_l: WorkspaceLayout) => void> = [];
-    const save = vi.fn(
-      (l: WorkspaceLayout) =>
-        new Promise<WorkspaceLayout>(resolve => replies.push(() => resolve(l)))
-    );
+  it('sends overlapping saves in order and applies only the newest', async () => {
+    const sent: WorkspaceLayout[] = [];
+    const replies: Array<() => void> = [];
+    const save = vi.fn((l: WorkspaceLayout) => {
+      sent.push(l);
+      return new Promise<WorkspaceLayout>(resolve => replies.push(() => resolve(l)));
+    });
     const store = createLayoutStore({ fetch: vi.fn(), save });
-    const first = store.save({ ...DEFAULT_LAYOUT, sort: { column: 'lastSeen', direction: 'asc' } });
-    const second = store.save({ ...DEFAULT_LAYOUT, sort: { column: 'species', direction: 'asc' } });
-    replies[1]?.(DEFAULT_LAYOUT);
-    replies[0]?.(DEFAULT_LAYOUT);
-    await Promise.all([first, second]);
-    expect(store.layout.sort).toEqual({ column: 'species', direction: 'asc' });
+    const sortBy = (column: string): WorkspaceLayout => ({
+      ...DEFAULT_LAYOUT,
+      sort: { column, direction: 'asc' },
+    });
+    const saves = [store.save(sortBy('lastSeen'))];
+    await tick();
+    saves.push(store.save(sortBy('species')));
+    await tick();
+    // The second request must not leave before the first is answered, or the server
+    // could store them in the wrong order.
+    expect(sent.map(l => l.sort.column)).toEqual(['lastSeen']);
+    expect(store.layout.sort.column).toBe('species');
+    replies[0]?.();
+    await tick();
+    expect(sent.map(l => l.sort.column)).toEqual(['lastSeen', 'species']);
+    expect(store.saving).toBe(true);
+    replies[1]?.();
+    await Promise.all(saves);
+    expect(store.layout.sort.column).toBe('species');
     expect(store.saving).toBe(false);
+  });
+
+  it('skips a queued save that a newer one replaced, and saves on after a failure', async () => {
+    const first = deferred<WorkspaceLayout>();
+    const save = vi.fn(async (l: WorkspaceLayout) => l).mockImplementationOnce(() => first.promise);
+    const store = createLayoutStore({ fetch: vi.fn(), save });
+    const saveSort = (column: string) =>
+      store.save({ ...DEFAULT_LAYOUT, sort: { column, direction: 'asc' } });
+    const saves = [saveSort('lastSeen')];
+    await tick();
+    saves.push(saveSort('total'), saveSort('species'));
+    first.reject(new Error('x'));
+    await Promise.all(saves);
+    expect(save.mock.calls.map(([l]) => l.sort.column)).toEqual(['lastSeen', 'species']);
+    expect(store.layout.sort.column).toBe('species');
+    expect(store.saveError).toBe(false);
   });
 
   it('reset restores the default layout', async () => {

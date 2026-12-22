@@ -7,7 +7,6 @@
  * Every request is abortable; a newer request of a group replaces the one in flight.
  */
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { invalidateSpeciesHistory } from '$lib/desktop/features/dashboard/components/daily-summary/SpeciesHistoryModal.svelte';
 import { hydrateExcludedSpecies } from '$lib/stores/excludedSpecies.svelte';
 import { getLogger } from '$lib/utils/logger';
 import * as api from './api';
@@ -258,7 +257,6 @@ export function createWorkspaceData(deps: WorkspaceApi = api) {
      * affect, are not reloaded.
      */
     async refreshSpecies(name: string) {
-      invalidateSpeciesHistory();
       if (bestInFlight.has(name)) {
         staleBest.add(name);
       } else {
@@ -313,7 +311,6 @@ export function createWorkspaceData(deps: WorkspaceApi = api) {
       best.clear();
       bestFailed.clear();
       stats.clear();
-      invalidateSpeciesHistory();
     },
 
     dispose() {

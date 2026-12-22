@@ -30,6 +30,9 @@ export function createLayoutStore(deps: LayoutDeps = { fetch: fetchLayout, save:
   // response (or failure) is applied when saves overlap.
   let confirmed = layout;
   let latestSave = 0;
+  // Settles when the running save is answered; the next one waits for it, so the
+  // server always stores the newest layout last. It never rejects.
+  let running: Promise<void> = Promise.resolve();
 
   function apply(next: WorkspaceLayout) {
     layout = normalizeLayout(next);
@@ -61,24 +64,28 @@ export function createLayoutStore(deps: LayoutDeps = { fetch: fetchLayout, save:
         if (!isAbortError(error)) loadError = true;
       }
     },
-    /** Applies immediately and persists; rolls back if the server rejects it. */
+    /** Applies immediately and persists in order; rolls back if the server rejects it. */
     async save(next: WorkspaceLayout) {
       const seq = ++latestSave;
       apply(next);
       saving = true;
       saveError = false;
-      try {
-        const saved = await deps.save(layout);
-        confirmed = normalizeLayout(saved);
-        if (seq === latestSave) apply(saved);
-      } catch {
-        if (seq === latestSave) {
-          apply(confirmed);
-          saveError = true;
+      running = running.then(async () => {
+        if (seq !== latestSave) return; // replaced by a newer save while it waited
+        try {
+          const saved = await deps.save(layout);
+          confirmed = normalizeLayout(saved);
+          if (seq === latestSave) apply(saved);
+        } catch {
+          if (seq === latestSave) {
+            apply(confirmed);
+            saveError = true;
+          }
+        } finally {
+          if (seq === latestSave) saving = false;
         }
-      } finally {
-        if (seq === latestSave) saving = false;
-      }
+      });
+      await running;
     },
     /** Changes the sort locally and persists it. */
     setSort(column: string, direction: 'asc' | 'desc') {
