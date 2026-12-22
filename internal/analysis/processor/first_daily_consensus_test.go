@@ -68,18 +68,25 @@ func newConsensusDetection(modelID, rawLabel string, confidences map[string]floa
 	}
 }
 
-// markSpeciesShared seeds the model-support memo so the gate behaves as if every
-// active bird model knows the species. The support lookup itself is covered by
-// TestSpeciesSharedByBirdModels in the classifier package; seeding it here keeps
+// markSpeciesShared makes the gate behave as if every active bird model does or
+// does not know the species. The support lookup itself is covered by
+// TestSpeciesSharedByBirdModels in the classifier package; stubbing it here keeps
 // these cases focused on the gate's own decisions.
-func markSpeciesShared(p *Processor, shared bool) {
-	p.firstDaily.storeSupport(firstDailySupportKey(nil, consensusSpecies), shared)
-}
+func markSpeciesShared(p *Processor, shared bool) { stubFamilyShared(p, false, shared) }
 
-// markSpeciesSharedBat is markSpeciesShared's bat-family counterpart: it seeds
-// the memo under the key speciesSharedByActiveModels uses when isBat is true.
-func markSpeciesSharedBat(p *Processor, shared bool) {
-	p.firstDaily.storeSupport("bat|"+firstDailySupportKey(nil, consensusSpecies), shared)
+// markSpeciesSharedBat is markSpeciesShared's bat-family counterpart.
+func markSpeciesSharedBat(p *Processor, shared bool) { stubFamilyShared(p, true, shared) }
+
+// stubFamilyShared answers for one family and keeps the other family's stub. A warm
+// pass keeps it too, because these tests have no orchestrator.
+func stubFamilyShared(p *Processor, bat, shared bool) {
+	previous := p.firstDaily.speciesShared
+	p.firstDaily.setSpeciesShared(func(settings *conf.Settings, name string, modelIDs []string, isBat bool) bool {
+		if isBat == bat {
+			return shared
+		}
+		return previous != nil && previous(settings, name, modelIDs, isBat)
+	})
 }
 
 // markMemo seeds the per-day answer warmFirstDailyAcceptance would have left.
@@ -407,48 +414,6 @@ func TestFirstDailyConsensusAbsenceNeverDowngradesAcceptance(t *testing.T) {
 	assert.True(t, accepted, "a stale zero-row answer must not overwrite an acceptance")
 }
 
-// TestFirstDailyConsensusSupportSurvivesMidnight pins the deliberate asymmetry:
-// model support has no calendar semantics, so it must not be re-derived (which
-// reloads every label set) at the start of the dawn chorus.
-func TestFirstDailyConsensusSupportSurvivesMidnight(t *testing.T) {
-	t.Parallel()
-
-	var c firstDailyConsensus
-	key := firstDailySupportKey([]string{birdNETModel}, consensusSpecies)
-	c.storeSupport(key, true)
-	c.markAccepted("2026-06-11", consensusSpecies)
-	c.markAccepted("2026-06-12", consensusSpecies) // rolls the day
-
-	shared, cached := c.lookupSupport(key)
-	assert.True(t, cached)
-	assert.True(t, shared)
-}
-
-// TestFirstDailySupportTTLExpires pins the bound on stale model-support verdicts:
-// a model reload or variant swap can replace a model's label set while keeping
-// its registry ID, which the cache key cannot see, so an entry must not be
-// trusted forever.
-func TestFirstDailySupportTTLExpires(t *testing.T) {
-	t.Parallel()
-
-	key := firstDailySupportKey([]string{birdNETModel}, consensusSpecies)
-	c := firstDailyConsensus{
-		support: map[string]supportEntry{key: {shared: true, expiresAt: time.Now().Add(-time.Second)}},
-	}
-
-	_, cached := c.lookupSupport(key)
-	assert.False(t, cached, "an expired entry must not be served")
-}
-
-func TestFirstDailySupportKeyIsModelSetSensitive(t *testing.T) {
-	t.Parallel()
-
-	one := firstDailySupportKey([]string{birdNETModel}, consensusSpecies)
-	two := firstDailySupportKey([]string{birdNETModel, classifier.RegistryIDPerchV2}, consensusSpecies)
-
-	assert.NotEqual(t, one, two, "changing the active model set must re-derive the verdict")
-}
-
 // TestDynamicThresholdKeyMatchesParseAndValidateSpecies pins the shared key
 // derivation: the map is written under this key, so a divergence here would make
 // the dynamic-threshold exception silently never fire.
@@ -462,20 +427,20 @@ func TestDynamicThresholdKeyMatchesParseAndValidateSpecies(t *testing.T) {
 
 // TestShouldDiscardFirstDailyDetection_NilOrchestrator is a permanent regression
 // test for a nil p.Bn (a zero-value Processor, or any path reached before the
-// orchestrator is wired). classifier.Orchestrator.SpeciesSharedByBirdModels
-// guards a nil receiver before touching any field, so this must fail open rather
-// than panic.
+// orchestrator is wired). The gate and the warm pass must fail open rather than
+// panic.
 func TestShouldDiscardFirstDailyDetection_NilOrchestrator(t *testing.T) {
 	t.Parallel()
 
-	// No seeded support memo either, so speciesSharedByActiveBirdModels has to ask
-	// the nil orchestrator.
-	p := &Processor{} // p.Bn is nil
+	p := &Processor{Repo: mocks.NewMockDetectionRepository(t)} // p.Bn is nil
 	markMemo(p, false)
 	item := newConsensusDetection(birdNETModel, "", map[string]float64{birdNETModel: 0.8})
 
 	discard, _ := p.shouldDiscardFirstDailyDetection(item, newConsensusSettings())
 	assert.False(t, discard, "an unevaluable orchestrator must fail open")
+	p.warmFirstDailyAcceptance(firstDailyAt, newConsensusSettings())
+	discard, _ = p.shouldDiscardFirstDailyDetection(item, newConsensusSettings())
+	assert.False(t, discard, "a warm pass without an orchestrator must fail open")
 }
 
 // TestFirstDailyConsensusRechecksEligibilityAgainstStaleMemo pins the ordering
@@ -767,4 +732,20 @@ func TestWarmFirstDailyAcceptanceEnabledFamilies(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestWarmFirstDailyAcceptance_BindsModelSnapshot pins that the gate answers from
+// the snapshot the warm pass took, never from the live models: the gate runs under
+// pendingMutex and must not wait on a model.
+func TestWarmFirstDailyAcceptance_BindsModelSnapshot(t *testing.T) {
+	t.Parallel()
+
+	p := &Processor{Repo: mocks.NewMockDetectionRepository(t), Bn: &classifier.Orchestrator{}}
+	markSpeciesShared(p, true)
+
+	settings := newConsensusSettings()
+	assert.True(t, p.speciesSharedByActiveModels(settings, consensusSource, consensusSpecies, false))
+	p.warmFirstDailyAcceptance(firstDailyAt, settings)
+	assert.False(t, p.speciesSharedByActiveModels(settings, consensusSource, consensusSpecies, false),
+		"the pass must replace the previous answer with one for the loaded models")
 }

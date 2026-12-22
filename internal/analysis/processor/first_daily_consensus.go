@@ -21,9 +21,9 @@
 //
 // The checks run cheapest-first because the gate is evaluated while
 // p.pendingMutex is held: in-memory counts, then the per-day memo,
-// then the cached taxonomy and model-support lookups. The datastore is not
-// consulted there at all — warmFirstDailyAcceptance resolves it beforehand,
-// off the lock.
+// then the taxonomy and model-support lookups. Neither the datastore nor the
+// models are consulted there — warmFirstDailyAcceptance queries the one and takes
+// a snapshot of the other beforehand, off the lock.
 package processor
 
 import (
@@ -50,24 +50,10 @@ const (
 	// and the /system/events/detections aggregation.
 	reasonFirstDailyConsensus = "first daily detection confirmed by only one model"
 
-	// firstDailySupportCacheCap bounds the memo's memory. Expired entries are
-	// never swept, so this is what stops the map growing without limit; the key
-	// space is (active model set x species), so it only bites on a pathological
-	// config, where clearing wholesale is cheaper than evicting individually.
-	firstDailySupportCacheCap = 4096
-
 	// firstDailyRetainedDays is how many calendar days of answers are kept: the
 	// current one and the previous one, which is the most that can be pending
 	// simultaneously across a midnight boundary.
 	firstDailyRetainedDays = 2
-
-	// firstDailySupportTTL bounds how long a model-support verdict is trusted.
-	// The key already changes when the active model SET changes, but a model
-	// reload or variant swap can replace a model's label set while keeping the
-	// same registry ID, which the key cannot see. Model reloads are a rare,
-	// deliberate action, so the TTL only needs to be short enough that such a
-	// change is picked up within one operator session, not on every lookup.
-	firstDailySupportTTL = 10 * time.Minute
 
 	// firstDailyMaxConcurrentLookups bounds datastore work started by one or
 	// more warm passes. Completed results remain in-flight until the next pass
@@ -104,12 +90,11 @@ type firstDailyConsensus struct {
 	// fresh day's acceptances with it.
 	checked map[string]map[string]bool
 
-	// support memoizes whether a species is shared by every relevant active bird
-	// model, each entry bounded by firstDailySupportTTL. The key carries the
-	// active model set, which is what usually invalidates the verdict, so this
-	// has no calendar semantics and survives the day roll — re-deriving it every
-	// midnight would reload every label set during the dawn chorus.
-	support map[string]supportEntry
+	// speciesShared answers whether every relevant active model of a species'
+	// family can report it. Each warm pass rebinds it to the current model
+	// snapshot, so a model reload applies on the next flush and no model lock is
+	// taken under pendingMutex. Nil, before the first pass, fails open.
+	speciesShared speciesSharedFunc
 
 	// approvals made during one flush cycle are committed at the next warm pass,
 	// so every entry in the cycle observes the same accepted set.
@@ -125,10 +110,10 @@ type firstDailyConsensus struct {
 	generation uint64
 }
 
-type supportEntry struct {
-	shared    bool
-	expiresAt time.Time
-}
+// speciesSharedFunc reports whether the active models of one family (bat when
+// isBat, bird-capable otherwise) among modelIDs can all report the species. Nil
+// modelIDs means every loaded model.
+type speciesSharedFunc func(settings *conf.Settings, scientificName string, modelIDs []string, isBat bool) bool
 
 // markAccepted records that a species has an accepted detection on day.
 func (c *firstDailyConsensus) markAccepted(day, species string) {
@@ -168,23 +153,10 @@ func (c *firstDailyConsensus) acceptedToday(day, species string) (accepted, sett
 	return accepted, settled
 }
 
-func (c *firstDailyConsensus) lookupSupport(key string) (shared, cached bool) {
+func (c *firstDailyConsensus) setSpeciesShared(fn speciesSharedFunc) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	entry, ok := c.support[key]
-	if !ok || time.Now().After(entry.expiresAt) {
-		return false, false
-	}
-	return entry.shared, true
-}
-
-func (c *firstDailyConsensus) storeSupport(key string, shared bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.support == nil || len(c.support) >= firstDailySupportCacheCap {
-		c.support = make(map[string]supportEntry)
-	}
-	c.support[key] = supportEntry{shared: shared, expiresAt: time.Now().Add(firstDailySupportTTL)}
+	c.speciesShared = fn
 }
 
 // dayLocked returns day's answer map, creating it and evicting any day older
@@ -314,7 +286,7 @@ func (p *Processor) firstDailyGateApplies(item *PendingDetection, settings *conf
 	// Only meaningful when every relevant active model of the same family could
 	// have confirmed it. A species one model cannot predict could never reach two
 	// confirmations.
-	if !p.speciesSharedByActiveModels(item.Source, scientificName, isBat) {
+	if !p.speciesSharedByActiveModels(settings, item.Source, scientificName, isBat) {
 		return firstDailyNormal, firstDailyCandidate{}
 	}
 
@@ -369,11 +341,9 @@ func (p *Processor) shouldDiscardFirstDailyDetection(item *PendingDetection, set
 // gives the query the detection window in which to finish. Anything still
 // unresolved when due fails open in shouldDiscardFirstDailyDetection.
 //
-// It is the datastore I/O specifically that this keeps off the lock. The
-// model-support lookup the gate also performs still runs under the read lock
-// here, and can walk every active model's label set when its memo misses; that
-// is bounded by firstDailySupportTTL and is the same work the flush path would
-// otherwise do under the exclusive lock.
+// It also takes the model snapshot the gate reads. Both happen before
+// pendingMutex is taken: a query can be slow, and building the snapshot can wait on
+// a model load or a running inference (see Orchestrator.ModelSpecies).
 func (p *Processor) warmFirstDailyAcceptance(_ time.Time, settings *conf.Settings) {
 	// The feature boundary sits here, not in the per-item predicate: shipped off
 	// by default, this must cost one branch per tick, not a lock plus a sweep.
@@ -386,6 +356,9 @@ func (p *Processor) warmFirstDailyAcceptance(_ time.Time, settings *conf.Setting
 	}
 	p.firstDaily.applyCompletedLookups()
 	p.firstDaily.commitApprovals()
+	if p.Bn != nil {
+		p.firstDaily.setSpeciesShared(p.modelSpeciesShared())
+	}
 
 	var candidates []firstDailyCandidate
 	p.pendingMutex.RLock()
@@ -507,38 +480,30 @@ func dynamicThresholdKey(commonName, scientificName string) string {
 	return key
 }
 
+// modelSpeciesShared binds the model-support check to the current model snapshot.
+// It must be called without pendingMutex held.
+func (p *Processor) modelSpeciesShared() speciesSharedFunc {
+	bn, species := p.Bn, p.Bn.ModelSpecies()
+	return func(settings *conf.Settings, scientificName string, modelIDs []string, isBat bool) bool {
+		if isBat {
+			return bn.SpeciesSharedByBatModels(species, settings, scientificName, modelIDs, firstDailyMinModels)
+		}
+		return bn.SpeciesSharedByBirdModels(species, settings, scientificName, modelIDs, firstDailyMinModels)
+	}
+}
+
 // speciesSharedByActiveModels reports whether enough relevant active models of
 // the species' family (bat when isBat, bird-capable otherwise) are active and
-// all of them can predict the species.
-func (p *Processor) speciesSharedByActiveModels(sourceID, scientificName string, isBat bool) bool {
-	modelIDs := p.sourceModelIDs(sourceID)
-	// The family is part of the key: it is what selects between the bird and bat
-	// orchestrator queries below, and a species name is never ambiguous between
-	// the two in practice, but keying on it costs nothing and rules out any
-	// cross-family memo collision outright.
-	cacheKey := firstDailySupportKey(modelIDs, scientificName)
-	if isBat {
-		cacheKey = "bat|" + cacheKey
-	}
-
-	if shared, cached := p.firstDaily.lookupSupport(cacheKey); cached {
-		return shared
-	}
-
-	var shared, ok bool
-	if isBat {
-		shared, ok = p.Bn.SpeciesSharedByBatModels(scientificName, modelIDs, firstDailyMinModels)
-	} else {
-		shared, ok = p.Bn.SpeciesSharedByBirdModels(scientificName, modelIDs, firstDailyMinModels)
-	}
-	if !ok {
-		// Transient: a model mid-reload. Do not memoize it, or one bad moment would
-		// disable the rule for this species until the TTL expires.
+// all of them can report the species. It reads only the snapshot the last warm
+// pass bound, so it is safe under pendingMutex.
+func (p *Processor) speciesSharedByActiveModels(settings *conf.Settings, sourceID, scientificName string, isBat bool) bool {
+	p.firstDaily.mu.Lock()
+	shared := p.firstDaily.speciesShared
+	p.firstDaily.mu.Unlock()
+	if shared == nil {
 		return false
 	}
-
-	p.firstDaily.storeSupport(cacheKey, shared)
-	return shared
+	return shared(settings, scientificName, p.sourceModelIDs(sourceID), isBat)
 }
 
 // sourceModelIDs returns the models actually analysing sourceID, sorted, which is
@@ -556,15 +521,6 @@ func (p *Processor) sourceModelIDs(sourceID string) []string {
 		return nil
 	}
 	return slices.Sorted(maps.Keys(buffers))
-}
-
-// firstDailySupportKey builds the memo key. The model set is part of the key so
-// loading, unloading or reassigning a model re-derives the verdict instead of
-// serving a stale one; the IDs arrive sorted so the key is stable. A model reload
-// that keeps its registry ID but swaps its label set is not visible in this key
-// and is instead bounded by firstDailySupportTTL.
-func firstDailySupportKey(modelIDs []string, scientificName string) string {
-	return strings.Join(modelIDs, ",") + "|" + scientificName
 }
 
 func (c *firstDailyConsensus) disable() {

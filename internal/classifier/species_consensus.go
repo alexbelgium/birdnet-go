@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/tphakala/birdnet-go/internal/conf"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/entities"
 	"github.com/tphakala/birdnet-go/internal/detection"
 )
@@ -75,82 +76,56 @@ func resolveModelFamily(modelID string) entities.ModelType {
 }
 
 // SpeciesSharedByBirdModels reports whether at least minModels bird-capable
-// models are active and every one of them can predict scientificName. It is the
+// models are active and every one of them can report scientificName: it is in the
+// model's labels and survives the range filter for that model. It is the
 // "could a second model realistically have confirmed this?" test.
+//
+// species is the snapshot ModelSpecies returned; taking it as a parameter keeps
+// this free of model and orchestrator locks, so it is safe under the caller's own
+// locks. Fetch the snapshot before taking those, as ModelSpecies requires.
 //
 // restrictTo, when non-nil, narrows the answer to that set of model IDs — the
 // processor passes the models actually analysing the audio source, since a model
 // that never sees the source can never confirm a detection on it. A nil
 // restrictTo considers every loaded model.
 //
-// ok is false when the answer cannot be trusted (no orchestrator, unusable
-// species name, or a model whose labels cannot be read because its instance is
-// mid-reload). Callers must fail open on it rather than read shared=false.
-func (o *Orchestrator) SpeciesSharedByBirdModels(scientificName string, restrictTo []string, minModels int) (shared, ok bool) {
-	return o.speciesSharedByModelFamily(scientificName, restrictTo, minModels, IsBirdCapableModel)
+// Anything that cannot be evaluated (no snapshot, unusable species name, a model
+// without a live instance or labels) counts as not shared.
+func (o *Orchestrator) SpeciesSharedByBirdModels(species *ModelSpecies, settings *conf.Settings, scientificName string, restrictTo []string, minModels int) bool {
+	return o.speciesSharedByModelFamily(species, settings, scientificName, restrictTo, minModels, IsBirdCapableModel)
 }
 
 // SpeciesSharedByBatModels is SpeciesSharedByBirdModels' bat-capable
 // counterpart, for the same consensus rule applied to a bat detection.
-func (o *Orchestrator) SpeciesSharedByBatModels(scientificName string, restrictTo []string, minModels int) (shared, ok bool) {
-	return o.speciesSharedByModelFamily(scientificName, restrictTo, minModels, IsBatCapableModel)
+func (o *Orchestrator) SpeciesSharedByBatModels(species *ModelSpecies, settings *conf.Settings, scientificName string, restrictTo []string, minModels int) bool {
+	return o.speciesSharedByModelFamily(species, settings, scientificName, restrictTo, minModels, IsBatCapableModel)
 }
 
 // speciesSharedByModelFamily is SpeciesSharedByBirdModels and
 // SpeciesSharedByBatModels' shared implementation, parameterized on which
 // models are eligible peers.
-//
-// Locking follows AllLabels: model IDs and entry pointers are snapshotted under
-// o.mu, which is released before any entry.mu is taken. Instances are captured
-// under entry.mu, then Labels is called after releasing it, matching AllLabels.
-func (o *Orchestrator) speciesSharedByModelFamily(scientificName string, restrictTo []string, minModels int, eligible func(string) bool) (shared, ok bool) {
-	if o == nil || minModels < 1 {
-		return false, false
+func (o *Orchestrator) speciesSharedByModelFamily(species *ModelSpecies, settings *conf.Settings, scientificName string, restrictTo []string, minModels int, eligible func(string) bool) bool {
+	if o == nil || species == nil {
+		return false
 	}
 	key := canonicalSpeciesKey(scientificName)
 	if key == "" {
-		return false, false
+		return false
 	}
-
-	o.mu.RLock()
-	refs := make([]entryRef, 0, len(o.models))
-	for id, entry := range o.models {
-		// IsModelActive reads an atomic, not o.mu, so it is safe under the RLock.
+	peers := 0
+	for id := range species.sets {
+		// IsModelActive reads an atomic, not o.mu.
 		if !eligible(id) || !o.IsModelActive(id) {
 			continue
 		}
 		if restrictTo != nil && !slices.Contains(restrictTo, id) {
 			continue
 		}
-		refs = append(refs, entryRef{id: id, entry: entry})
-	}
-	o.mu.RUnlock()
-
-	// Reading label sets is by far the expensive part of this call (a clone of up
-	// to ~15k strings per model, then a canonicalization per label), so settle the
-	// quorum first: below it the answer is already no.
-	if len(refs) < minModels {
-		return false, true
-	}
-
-	for _, ref := range refs {
-		ref.entry.mu.Lock()
-		instance := ref.entry.instance
-		ref.entry.mu.Unlock()
-		var labels []string
-		if instance != nil {
-			labels = instance.Labels()
+		// One model that cannot report the species settles it.
+		if !species.Knows(id, key) || !PassesRangeFilter(id, settings, scientificName) {
+			return false
 		}
-		if len(labels) == 0 {
-			// A loaded model we cannot read labels for makes the whole comparison
-			// unreliable, so report that rather than quietly under-counting.
-			return false, false
-		}
-		if !slices.ContainsFunc(labels, func(label string) bool { return canonicalSpeciesKey(label) == key }) {
-			// One model that cannot predict the species settles it; skip the rest.
-			return false, true
-		}
+		peers++
 	}
-
-	return true, true
+	return peers >= minModels
 }

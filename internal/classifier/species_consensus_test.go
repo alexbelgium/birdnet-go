@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/tphakala/birdnet-go/internal/conf"
 )
 
 const (
@@ -80,32 +81,27 @@ func TestSpeciesSharedByBirdModels(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			shared, ok := newBirdModelOrchestrator(t).SpeciesSharedByBirdModels(tt.species, tt.restrictTo, tt.minModels)
-
-			require.True(t, ok, "support must be evaluable for a fully loaded orchestrator")
-			assert.Equal(t, tt.want, shared)
+			o := newBirdModelOrchestrator(t)
+			assert.Equal(t, tt.want, o.SpeciesSharedByBirdModels(o.ModelSpecies(), nil, tt.species, tt.restrictTo, tt.minModels))
 		})
 	}
 }
 
 // TestSpeciesSharedByBirdModels_Unevaluable covers the inputs the caller must
-// treat as "cannot be evaluated reliably" and fail open on, rather than reading
-// as shared=false.
+// accept as they are: none may count as shared.
 func TestSpeciesSharedByBirdModels_Unevaluable(t *testing.T) {
 	t.Parallel()
 
 	t.Run("nil orchestrator", func(t *testing.T) {
 		t.Parallel()
 		var o *Orchestrator
-		_, ok := o.SpeciesSharedByBirdModels(greatTitSpecies, nil, 2)
-		assert.False(t, ok)
+		assert.False(t, o.SpeciesSharedByBirdModels(o.ModelSpecies(), nil, greatTitSpecies, nil, 2))
 	})
 
 	t.Run("empty species name", func(t *testing.T) {
 		t.Parallel()
 		o := newTestOrchestrator(t, &mockModelInstance{id: birdNETModelID, labels: []string{greatTitLabel}})
-		_, ok := o.SpeciesSharedByBirdModels("", nil, 2)
-		assert.False(t, ok)
+		assert.False(t, o.SpeciesSharedByBirdModels(o.ModelSpecies(), nil, "", nil, 2))
 	})
 
 	t.Run("model mid-reload has no readable labels", func(t *testing.T) {
@@ -113,9 +109,24 @@ func TestSpeciesSharedByBirdModels_Unevaluable(t *testing.T) {
 		o := newTestOrchestrator(t, &mockModelInstance{id: birdNETModelID, labels: []string{greatTitLabel}})
 		// An entry whose instance was torn down by a reload in flight.
 		o.models[RegistryIDPerchV2] = &modelEntry{}
-		_, ok := o.SpeciesSharedByBirdModels(greatTitSpecies, nil, 2)
-		assert.False(t, ok)
+		assert.False(t, o.SpeciesSharedByBirdModels(o.ModelSpecies(), nil, greatTitSpecies, nil, 2))
 	})
+}
+
+// TestSpeciesSharedByBirdModels_RangeFilter covers a peer that knows the species but
+// whose detections of it the range filter always drops: it can never confirm one,
+// so the species is not shared.
+func TestSpeciesSharedByBirdModels_RangeFilter(t *testing.T) {
+	t.Parallel()
+
+	o := newBirdModelOrchestrator(t)
+	settings := &conf.Settings{}
+	settings.BirdNET.LocationConfigured = true
+
+	settings.BirdNET.RangeFilter.Species = []string{greatTitLabel}
+	assert.True(t, o.SpeciesSharedByBirdModels(o.ModelSpecies(), settings, greatTitSpecies, nil, 2))
+	settings.BirdNET.RangeFilter.Species = []string{blackbirdLabel}
+	assert.False(t, o.SpeciesSharedByBirdModels(o.ModelSpecies(), settings, greatTitSpecies, nil, 2))
 }
 
 func TestIsBirdSpecies(t *testing.T) {
@@ -213,10 +224,8 @@ func TestSpeciesSharedByBatModels(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			shared, ok := newBirdModelOrchestrator(t).SpeciesSharedByBatModels(tt.species, nil, tt.minModels)
-
-			require.True(t, ok, "support must be evaluable for a fully loaded orchestrator")
-			assert.Equal(t, tt.want, shared)
+			o := newBirdModelOrchestrator(t)
+			assert.Equal(t, tt.want, o.SpeciesSharedByBatModels(o.ModelSpecies(), nil, tt.species, nil, tt.minModels))
 		})
 	}
 }
@@ -239,9 +248,7 @@ func TestSpeciesSharedByBatModels_SecondBatModel(t *testing.T) {
 		&mockModelInstance{id: secondBatID, labels: []string{batSpecies}},
 	)
 
-	shared, ok := o.SpeciesSharedByBatModels(batSpecies, nil, 2)
-	require.True(t, ok)
-	assert.True(t, shared, "two bat models sharing the species must satisfy a quorum of two")
+	assert.True(t, o.SpeciesSharedByBatModels(o.ModelSpecies(), nil, batSpecies, nil, 2), "two bat models sharing the species must satisfy a quorum of two")
 
 	// One of the two not knowing the species still settles it the way a single
 	// bird model that cannot predict the species does.
@@ -249,9 +256,7 @@ func TestSpeciesSharedByBatModels_SecondBatModel(t *testing.T) {
 		&mockModelInstance{id: RegistryIDBat, labels: []string{batSpecies}},
 		&mockModelInstance{id: secondBatID, labels: []string{"Myotis daubentonii"}},
 	)
-	shared, ok = o2.SpeciesSharedByBatModels(batSpecies, nil, 2)
-	require.True(t, ok)
-	assert.False(t, shared)
+	assert.False(t, o2.SpeciesSharedByBatModels(o2.ModelSpecies(), nil, batSpecies, nil, 2))
 }
 
 // TestSpeciesSharedByBatModels_Unevaluable mirrors
@@ -262,15 +267,13 @@ func TestSpeciesSharedByBatModels_Unevaluable(t *testing.T) {
 	t.Run("nil orchestrator", func(t *testing.T) {
 		t.Parallel()
 		var o *Orchestrator
-		_, ok := o.SpeciesSharedByBatModels("Pipistrellus pipistrellus", nil, 1)
-		assert.False(t, ok)
+		assert.False(t, o.SpeciesSharedByBatModels(o.ModelSpecies(), nil, "Pipistrellus pipistrellus", nil, 1))
 	})
 
 	t.Run("empty species name", func(t *testing.T) {
 		t.Parallel()
 		o := newTestOrchestrator(t, &mockModelInstance{id: RegistryIDBat, labels: []string{"Pipistrellus pipistrellus"}})
-		_, ok := o.SpeciesSharedByBatModels("", nil, 1)
-		assert.False(t, ok)
+		assert.False(t, o.SpeciesSharedByBatModels(o.ModelSpecies(), nil, "", nil, 1))
 	})
 
 	t.Run("model mid-reload has no readable labels", func(t *testing.T) {
@@ -278,7 +281,6 @@ func TestSpeciesSharedByBatModels_Unevaluable(t *testing.T) {
 		o := newTestOrchestrator(t, &mockModelInstance{id: RegistryIDBat, labels: []string{"Pipistrellus pipistrellus"}})
 		// An entry whose instance was torn down by a reload in flight.
 		o.models[RegistryIDBat] = &modelEntry{}
-		_, ok := o.SpeciesSharedByBatModels("Pipistrellus pipistrellus", nil, 1)
-		assert.False(t, ok)
+		assert.False(t, o.SpeciesSharedByBatModels(o.ModelSpecies(), nil, "Pipistrellus pipistrellus", nil, 1))
 	})
 }
