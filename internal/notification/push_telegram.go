@@ -8,10 +8,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/nicholas-fedor/shoutrrr/pkg/format"
 	"github.com/tphakala/birdnet-go/internal/errors"
 	"github.com/tphakala/birdnet-go/internal/httpclient"
 	"github.com/tphakala/birdnet-go/internal/privacy"
@@ -38,15 +40,20 @@ type telegramResponse struct {
 // parsedTelegramChat holds the resolved bot token and a single chat ID parsed
 // from a Shoutrrr Telegram URL (telegram://<TOKEN>@telegram?chats=<CHAT_ID>).
 type parsedTelegramChat struct {
-	token  string
-	chatID string
+	token    string
+	chatID   string
+	threadID string // forum topic, empty for none
+	silent   bool   // notification=no: deliver without a sound
+	apiBase  string // self-hosted Bot API server (apiurl), empty for Telegram's own
 }
 
 // parseTelegramShoutrrrURLs parses one or more Shoutrrr Telegram URLs and returns
 // one parsedTelegramChat entry per (token, chatID) combination.
 //
 // Shoutrrr Telegram URL format: telegram://<BOT_TOKEN>@telegram?chats=<ID1>,<ID2>
-// Multiple chat IDs may be comma-separated in the chats query parameter.
+// Multiple chat IDs may be comma-separated in the chats query parameter, or its
+// alias channels. The options that apply to a photo (chat:topic, notification and
+// apiurl) mean what they mean to Shoutrrr, whose keys ignore case.
 // Returns nil if no URLs are valid Telegram URLs.
 func parseTelegramShoutrrrURLs(urls []string) []parsedTelegramChat {
 	var chats []parsedTelegramChat
@@ -66,11 +73,30 @@ func parseTelegramShoutrrrURLs(urls []string) []parsedTelegramChat {
 		if pass, hasPass := parsed.User.Password(); hasPass {
 			token += ":" + pass
 		}
-		for chatID := range strings.SplitSeq(parsed.Query().Get("chats"), ",") {
-			chatID = strings.TrimSpace(chatID)
-			if chatID != "" {
-				chats = append(chats, parsedTelegramChat{token: token, chatID: chatID})
+		options := make(map[string]string)
+		for key, values := range parsed.Query() {
+			options[strings.ToLower(key)] = values[0]
+		}
+		list := options["chats"]
+		if list == "" {
+			list = options["channels"]
+		}
+		notify, _ := format.ParseBool(options["notification"], true)
+		for channel := range strings.SplitSeq(list, ",") {
+			channel = strings.TrimSpace(channel)
+			if channel == "" {
+				continue
 			}
+			chat := parsedTelegramChat{
+				token: token, chatID: channel, silent: !notify,
+				apiBase: strings.TrimSuffix(options["apiurl"], "/"),
+			}
+			if id, thread, ok := strings.Cut(channel, ":"); ok {
+				if _, err := strconv.Atoi(thread); err == nil {
+					chat.chatID, chat.threadID = id, thread
+				}
+			}
+			chats = append(chats, chat)
 		}
 	}
 	return chats
@@ -86,16 +112,42 @@ func newTelegramHTTPClient(timeout time.Duration) *httpclient.Client {
 	return httpclient.New(&cfg)
 }
 
+// params returns the request parameters every message to the chat carries.
+func (c *parsedTelegramChat) params() url.Values {
+	params := url.Values{"chat_id": {c.chatID}, "parse_mode": {"HTML"}}
+	if c.threadID != "" {
+		params.Set("message_thread_id", c.threadID)
+	}
+	if c.silent {
+		params.Set("disable_notification", "true")
+	}
+	return params
+}
+
 // sendTelegramPhoto sends a photo to a single Telegram chat using the sendPhoto API.
 // photoURL must be a publicly reachable HTTPS URL — Telegram fetches it directly.
-func sendTelegramPhoto(ctx context.Context, client *httpclient.Client, apiBase, token, chatID, photoURL, caption string) error {
-	return callTelegramAPI(ctx, client, apiBase, token, "sendPhoto", url.Values{
-		"chat_id":                  {chatID},
-		"photo":                    {photoURL},
-		"caption":                  {caption},
-		"parse_mode":               {"HTML"},
-		"show_caption_above_media": {"true"},
-	})
+//
+// When Telegram refuses the photo for good (it cannot fetch the image, or the chat
+// does not allow photos), nothing was delivered, so the caption is sent as a text
+// message instead. A failure that may be retried, or may hide a delivery such as a
+// timeout, returns the photo error: a text then could arrive as a duplicate.
+func sendTelegramPhoto(ctx context.Context, client *httpclient.Client, apiBase string, chat *parsedTelegramChat, photoURL, caption string) error {
+	if chat.apiBase != "" {
+		apiBase = chat.apiBase
+	}
+	photo := chat.params()
+	photo.Set("photo", photoURL)
+	photo.Set("caption", caption)
+	photo.Set("show_caption_above_media", "true")
+	err := callTelegramAPI(ctx, client, apiBase, chat.token, "sendPhoto", photo)
+
+	refusal, refused := errors.AsType[*providerError](err)
+	if !refused || refusal.Retryable || caption == "" {
+		return err
+	}
+	text := chat.params()
+	text.Set("text", caption)
+	return callTelegramAPI(ctx, client, apiBase, chat.token, "sendMessage", text)
 }
 
 // callTelegramAPI performs a POST to the specified Telegram Bot API method.
