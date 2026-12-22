@@ -29,10 +29,7 @@ vi.mock('./externalLinks', () => ({
   ebirdSpeciesUrl: () => 'https://ebird.org/species/eurbla/BE-WAL?siteLanguage=en',
   observationsUrl: async () => 'https://observations.be/species/150/',
 }));
-vi.mock('$lib/utils/reanalyzeDetection', () => ({
-  reanalyzeDetection: vi.fn(() => new Promise(() => {})),
-  correctDetectionSpecies: vi.fn(),
-}));
+vi.mock('$lib/stores/reanalyze.svelte', () => ({ openReanalyze: vi.fn() }));
 vi.mock('$lib/stores/excludedSpecies.svelte', () => ({
   hydrateExcludedSpecies: vi.fn(async () => {}),
   isExcluded: () => false,
@@ -147,10 +144,16 @@ describe('WorkspaceOverview', () => {
       constructor(private readonly callback: IntersectionObserverCallback) {}
 
       observe = (target: Element) => {
-        this.callback(
-          [{ isIntersecting: true, target } as IntersectionObserverEntry],
-          this as unknown as IntersectionObserver
-        );
+        const entry: IntersectionObserverEntry = {
+          isIntersecting: true,
+          target,
+          boundingClientRect: target.getBoundingClientRect(),
+          intersectionRect: target.getBoundingClientRect(),
+          intersectionRatio: 1,
+          rootBounds: null,
+          time: 0,
+        };
+        this.callback([entry], this as unknown as IntersectionObserver);
       };
       unobserve = vi.fn();
       disconnect = vi.fn();
@@ -252,8 +255,8 @@ describe('WorkspaceOverview', () => {
 
     await waitFor(() => expect(rowNames()).toHaveLength(3));
     const menus = screen.getAllByRole('button', { name: 'speciesWorkspace.actions.menu' });
-    await fireEvent.click(menus[0] as HTMLElement);
-    const toggle = screen.getAllByRole('menuitemcheckbox')[0] as HTMLElement;
+    await fireEvent.click(menus[0]);
+    const toggle = screen.getAllByRole('menuitemcheckbox')[0];
     expect(toggle).toHaveAttribute('aria-disabled', 'true');
     await fireEvent.click(toggle);
     expect(api.putMembership).not.toHaveBeenCalled();
@@ -271,14 +274,14 @@ describe('WorkspaceOverview', () => {
     render(WorkspaceOverview, { props: { onOpenSpecies } });
     await waitFor(() => expect(rowNames()).toHaveLength(3));
     const table = screen.getByRole('table');
-    await fireEvent.click(within(table).getAllByRole('link')[0] as HTMLElement);
+    await fireEvent.click(within(table).getAllByRole('link')[0]);
     expect(onOpenSpecies).toHaveBeenCalledWith('Pipistrellus pipistrellus');
   });
 });
 
 describe('DeleteSpeciesModal', () => {
   it('shows a progress bar from the start and advances it per chunk', async () => {
-    vi.mocked(api.fetchSpecies).mockResolvedValue([SPECIES[0] as (typeof SPECIES)[number]]);
+    vi.mocked(api.fetchSpecies).mockResolvedValue([SPECIES[0]]);
     let release: (_v: Awaited<ReturnType<typeof api.deleteSpeciesChunk>>) => void = () => {};
     vi.mocked(api.deleteSpeciesChunk)
       .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
@@ -315,7 +318,7 @@ describe('ColumnEditor', () => {
     render(ColumnEditor, { props: { layout, onChange } });
 
     const editor = screen.getByRole('region', { name: 'speciesWorkspace.edit.panelTitle' });
-    await fireEvent.click(within(editor).getAllByRole('checkbox')[0] as HTMLElement);
+    await fireEvent.click(within(editor).getAllByRole('checkbox')[0]);
 
     expect(onChange).toHaveBeenCalledWith({ ...layout, condensed: true });
   });
@@ -335,12 +338,12 @@ describe('SpeciesDetail', () => {
     confidence: 0.9,
     verified: 'unverified' as const,
     locked: false,
-    clipName: '',
+    clipName: `clips/${id}.wav`,
     modelName: id === 1 ? 'BirdNET' : null,
   });
 
   beforeEach(() => {
-    vi.mocked(api.fetchSpecies).mockResolvedValue([SPECIES[0] as (typeof SPECIES)[number]]);
+    vi.mocked(api.fetchSpecies).mockResolvedValue([SPECIES[0]]);
     vi.mocked(api.fetchRecordings).mockResolvedValue({
       data: [recording(1), recording(2)],
       total: 2,
@@ -405,8 +408,8 @@ describe('SpeciesDetail', () => {
     expect(within(table).getByText('speciesWorkspace.states.unknownModel')).toBeInTheDocument();
   });
 
-  it('opens the reanalysis dialog in place from a recording row action', async () => {
-    const { reanalyzeDetection } = await import('$lib/utils/reanalyzeDetection');
+  it('opens the reanalysis of a recording from its row action', async () => {
+    const { openReanalyze } = await import('$lib/stores/reanalyze.svelte');
     render(SpeciesDetail, {
       props: {
         scientificName: 'Turdus merula',
@@ -416,19 +419,15 @@ describe('SpeciesDetail', () => {
       },
     });
     const table = await screen.findByRole('table');
-    await fireEvent.click(
-      within(table).getAllByRole('button', { name: /Actions/i })[0] as HTMLElement
-    );
+    await fireEvent.click(within(table).getAllByRole('button', { name: /Actions/i })[0]);
     await fireEvent.click(
       await screen.findByRole('menuitem', { name: 'dashboard.recentDetections.actions.reanalyze' })
     );
-    expect(await screen.findByRole('dialog', { name: 'Reanalyze this clip' })).toBeInTheDocument();
-    await waitFor(() => expect(reanalyzeDetection).toHaveBeenCalled());
-    expect(vi.mocked(reanalyzeDetection).mock.calls[0]?.[0]).toBe(1);
+    expect(vi.mocked(openReanalyze).mock.lastCall?.[0]).toMatchObject({ id: 1 });
   });
 
   it('acts on the best recording from its own action menu', async () => {
-    const { reanalyzeDetection } = await import('$lib/utils/reanalyzeDetection');
+    const { openReanalyze } = await import('$lib/stores/reanalyze.svelte');
     vi.mocked(api.fetchBestRecordings).mockResolvedValue({
       'Turdus merula': { id: 9, confidence: 0.95, locked: false },
     });
@@ -448,8 +447,7 @@ describe('SpeciesDetail', () => {
     await fireEvent.click(
       await screen.findByRole('menuitem', { name: 'dashboard.recentDetections.actions.reanalyze' })
     );
-    await waitFor(() => expect(reanalyzeDetection).toHaveBeenCalled());
-    expect(vi.mocked(reanalyzeDetection).mock.calls.at(-1)?.[0]).toBe(9);
+    expect(vi.mocked(openReanalyze).mock.lastCall?.[0]).toMatchObject({ id: 9 });
   });
 
   it('clears the selection when Locked only is toggled', async () => {
@@ -460,7 +458,7 @@ describe('SpeciesDetail', () => {
     const table = await screen.findByRole('table');
     await fireEvent.click(screen.getByRole('button', { name: 'speciesWorkspace.detail.select' }));
     const boxes = within(table).getAllByRole('checkbox');
-    await fireEvent.click(boxes[1] as HTMLElement);
+    await fireEvent.click(boxes[1]);
     await waitFor(() =>
       expect(screen.getByText('speciesWorkspace.table.selected')).toBeInTheDocument()
     );
