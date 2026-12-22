@@ -22,9 +22,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Search, Save, ExternalLink, SlidersHorizontal } from '@lucide/svelte';
-  import { settingsStore, settingsActions, type SettingsFormData } from '$lib/stores/settings';
+  import {
+    settingsStore,
+    settingsActions,
+    settingsValidationErrors,
+    settingsValidationReasons,
+    type SettingsFormData,
+  } from '$lib/stores/settings';
   import { hasSettingsChanged } from '$lib/utils/settingsChanges';
   import { safeGet } from '$lib/utils/security';
+  import { birdweatherTokenProblem } from '$lib/utils/birdweather';
   import { navigation } from '$lib/stores/navigation.svelte';
   import Checkbox from '$lib/desktop/components/forms/Checkbox.svelte';
   import NumberField from '$lib/desktop/components/forms/NumberField.svelte';
@@ -70,12 +77,16 @@
   // dotted store path.
   const READONLY_PATHS = new Set([
     'realtime.audio.ffmpegpath',
+    'realtime.audio.ffmpegversion',
+    'realtime.audio.ffmpegmajor',
+    'realtime.audio.ffmpegminor',
     'realtime.audio.soxpath',
     'realtime.audio.soxaudiotypes',
     'birdnet.labels',
     'birdnet.rangefilter.model',
     'birdnet.rangefilter.species',
     'birdnet.rangefilter.lastupdated',
+    'diagnostics.profiling.token',
     'security.sessionsecret',
     'security.sessionduration',
     'security.basicauth.clientid',
@@ -235,12 +246,25 @@
   let results = $derived(allResults.slice(0, MAX_RESULTS));
   let truncated = $derived(allResults.length > MAX_RESULTS);
 
-  const applyBlockedReason = $derived.by(() => {
-    if (saving) return 'Applying changes…';
-    if (!hasChanges) return 'No unsaved changes to apply.';
-    return '';
+  // The settings pages block saving through settingsValidationErrors, but only while
+  // they are open. Repeat here the checks the backend does not enforce or reports
+  // late, so this page cannot save what those pages refuse.
+  let validationProblems = $derived.by(() => {
+    const problems = $settingsValidationErrors.map(
+      key => $settingsValidationReasons.get(key) ?? 'A value on another settings page is not valid.'
+    );
+    const realtime = $settingsStore.formData.realtime;
+    if (realtime?.ebird?.enabled && !realtime.ebird.apiKey?.trim()) {
+      problems.push('eBird is enabled but has no API key.');
+    }
+    const birdweather = realtime?.birdweather;
+    if (birdweather && birdweatherTokenProblem(birdweather.enabled, birdweather.id) !== null) {
+      problems.push('BirdWeather is enabled but its token is missing or not valid.');
+    }
+    return problems;
   });
-  let canApply = $derived(hasChanges && !saving);
+  let blockedByValidation = $derived(hasChanges && validationProblems.length > 0);
+  let canApply = $derived(hasChanges && !saving && !blockedByValidation);
 
   onMount(() => {
     if (!$settingsStore.dataLoaded && !$settingsStore.isLoading) {
@@ -343,9 +367,8 @@
         <div class="flex flex-col items-stretch gap-1">
           <button
             type="button"
-            class="btn btn-primary"
-            disabled={!canApply}
-            title={!canApply ? applyBlockedReason : 'Save all changed settings'}
+            class="btn btn-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            aria-disabled={canApply ? undefined : 'true'}
             aria-describedby="apply-help"
             onclick={applySettings}
           >
@@ -364,14 +387,18 @@
             id="apply-help"
             class="text-xs"
             class:opacity-70={!hasChanges || saving}
-            style:color={hasChanges && !saving
-              ? 'var(--color-warning)'
-              : 'var(--color-base-content)'}
+            style:color={blockedByValidation && !saving
+              ? 'var(--text-error)'
+              : hasChanges && !saving
+                ? 'var(--color-warning)'
+                : 'var(--color-base-content)'}
             role="status"
             aria-live="polite"
           >
             {#if saving}
               Applying changes…
+            {:else if blockedByValidation}
+              Cannot apply: {validationProblems.join(' ')}
             {:else if hasChanges}
               You have unsaved changes.
             {:else}
