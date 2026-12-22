@@ -9,6 +9,7 @@ import (
 	"github.com/tphakala/birdnet-go/internal/classifier"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/entities"
 	"github.com/tphakala/birdnet-go/internal/detection"
+	"github.com/tphakala/birdnet-go/internal/speciesindex"
 )
 
 func TestCorrectionNote_DescribesASpeciesChange(t *testing.T) {
@@ -137,4 +138,20 @@ func TestTaxonomicClassForModelType_MatchesTheSavePath(t *testing.T) {
 	// Multi-taxa models (Perch) span classes, so a new label gets none rather
 	// than being filed as a bird.
 	assert.Empty(t, taxonomicClassForModelType(entities.ModelTypeMulti))
+}
+
+// TestSpeciesKnownToModel_ChecksTheChosenModel pins that a species only another
+// loaded model knows is refused: crediting it to the chosen one would create a
+// label that model can never produce.
+func TestSpeciesKnownToModel_ChecksTheChosenModel(t *testing.T) {
+	t.Parallel()
+	vocabulary := map[string]string{
+		classifier.RegistryIDBirdNETV24: speciesindex.CanonicalKey("Ficedula hypoleuca"),
+		classifier.RegistryIDPerchV2:    speciesindex.CanonicalKey("Parus major"),
+	}
+	knows := func(modelID, key string) bool { return key != "" && vocabulary[modelID] == key }
+
+	assert.True(t, speciesKnownToModel(knows, classifier.RegistryIDBirdNETV24, " ficedula Hypoleuca "))
+	assert.False(t, speciesKnownToModel(knows, classifier.RegistryIDPerchV2, "Ficedula hypoleuca"))
+	assert.False(t, speciesKnownToModel(knows, classifier.RegistryIDBirdNETV24, " "))
 }

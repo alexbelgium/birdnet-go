@@ -37,6 +37,7 @@ import (
 	"github.com/tphakala/birdnet-go/internal/detection"
 	"github.com/tphakala/birdnet-go/internal/errors"
 	"github.com/tphakala/birdnet-go/internal/logger"
+	"github.com/tphakala/birdnet-go/internal/speciesindex"
 )
 
 // errDetectionLocked is this package's sentinel for "the detection was locked when
@@ -160,15 +161,14 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 			http.StatusBadRequest)
 	}
 
-	// Gate the species against the loaded classifiers' combined vocabulary. This
-	// is the only thing standing between a typo'd scientificName and permanent
-	// data damage: the legacy path writes the string straight onto the note, and
-	// on v2 the label GetOrCreate would mint a junk label row that then shows up
-	// in every species list forever. AllLabels is the unfiltered union across all
-	// loaded models, so anything the reanalysis grid could have offered passes.
+	// Gate the species against the chosen model's vocabulary. This is the only thing
+	// standing between a typo'd scientificName and permanent data damage: the label
+	// GetOrCreate would mint a junk label row that then shows up in every species
+	// list forever. The chosen model, not the union of all loaded ones: a species
+	// only BirdNET knows must not be credited to Perch.
 	// The binomial check comes first and is the one that stops a sound class.
 	// "power_tool" splits to ("power", "tool") just like a species label, so it
-	// is present in AllLabels and would sail through the vocabulary check below;
+	// is present in the vocabulary and would sail through the vocabulary check below;
 	// only its shape gives it away. Without this, an operator (or a direct API
 	// call) can relabel a bird detection as a species called "power" and mint a
 	// junk v2 label row for it.
@@ -178,10 +178,10 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 			"That prediction is a sound class, not a species; it cannot be applied as a correction",
 			http.StatusBadRequest)
 	}
-	if !speciesKnownToLoadedModels(bn, req.ScientificName) {
+	if !speciesKnownToModel(bn.ModelSpecies().Knows, resolvedID, req.ScientificName) {
 		return c.HandleError(ctx,
-			fmt.Errorf("species %q is not in any loaded model's vocabulary", req.ScientificName),
-			"No loaded classifier knows that species; check the spelling of the scientific name",
+			fmt.Errorf("species %q is not in the vocabulary of model %q", req.ScientificName, resolvedID),
+			"The chosen model does not know this species; cannot apply correction",
 			http.StatusBadRequest)
 	}
 
@@ -419,30 +419,11 @@ func taxonomicClassForModelType(t entities.ModelType) string {
 	}
 }
 
-// speciesKnownToLoadedModels reports whether scientificName appears in the union
-// of every loaded classifier's label set. Comparison is case-insensitive on the
-// scientific half of each raw label ("Ficedula hypoleuca_Pied Flycatcher"), which
-// is the form the reanalyze response returns to the client.
-//
-// The union is rebuilt per call rather than cached. Corrections are a manual,
-// human-paced action on a handful of detections, and a cache here would have to
-// be invalidated on every model load/unload/reload — a standing correctness
-// hazard bought for an endpoint nobody calls in a loop.
-func speciesKnownToLoadedModels(bn *classifier.Orchestrator, scientificName string) bool {
-	want := strings.ToLower(strings.TrimSpace(scientificName))
-	if want == "" {
-		return false
-	}
-	for _, label := range bn.AllLabels() {
-		scientific, _ := classifier.SplitSpeciesName(label)
-		if scientific == "" {
-			scientific = label
-		}
-		if strings.EqualFold(strings.TrimSpace(scientific), want) {
-			return true
-		}
-	}
-	return false
+// speciesKnownToModel reports whether the loaded model can classify scientificName.
+// Names are compared by canonical key, so an older or alternate name of a species
+// the model lists is accepted, whatever its case. knows is ModelSpecies.Knows.
+func speciesKnownToModel(knows func(modelID, key string) bool, modelID, scientificName string) bool {
+	return knows(modelID, speciesindex.CanonicalKey(strings.TrimSpace(scientificName)))
 }
 
 // correctionNote renders the one-line audit entry appended to a detection's notes
