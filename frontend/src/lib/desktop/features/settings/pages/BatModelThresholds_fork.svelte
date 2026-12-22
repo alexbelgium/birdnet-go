@@ -36,7 +36,7 @@
   onchange={enabled => updateThreshold(enabled ? Math.max(minimumThreshold, sharedThreshold) : 0)}
 />
 <NumberField
-  label={`BatDetect2: ${t('analysis.detection.batThreshold.label')}`}
+  label={`BatDetect2: ${t('settings.main.fields.threshold.label')}`}
   value={threshold > 0 ? threshold : sharedThreshold}
   onUpdate={updateThreshold}
   min={minimumThreshold}
@@ -47,7 +47,7 @@
 />
 {#if showBatSpot}
   <NumberField
-    label={`BatSpot: ${t('analysis.detection.batThreshold.label')}`}
+    label={`BatSpot: ${t('settings.main.fields.threshold.label')}`}
     value={batSpotThreshold}
     onUpdate={value => settingsActions.updateSection('batspot', { threshold: value })}
     min={0.01}
