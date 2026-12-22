@@ -4,7 +4,7 @@
   "family": "batspot",
   "family_meta": {
     "display_name": "BatSpot",
-    "description": "Search-phase call classifier for European bats. Requires ultrasonic capture at 250 kHz or higher.",
+    "description": "Search-phase call classifier for European bats. Requires ultrasonic capture at 192 kHz or higher; 256 kHz or higher is recommended.",
     "author": "Smeele et al. (BatSpot), ONNX conversion by alexbelgium",
     "license": "CC-BY-4.0",
     "commercial_use": true,

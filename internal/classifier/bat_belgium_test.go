@@ -25,9 +25,9 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 	const (
 		catalogID    = "battybirdnet-belgium"
 		repo         = "alexbelgium/BattyBirdNET-Belgium"
-		modelFile    = "BattyBirdNET-Belgium-256kHz_b8_fp32.onnx"
-		modelSize    = 5420425
-		modelSHA256  = "cd73199d8c17f2c4d28e43536a1505b761d3b45b016e706d964aae543a89d42d"
+		modelFile    = "BattyBirdNET-Belgium-256kHz_b9_fp32.onnx"
+		modelSize    = 6487433
+		modelSHA256  = "e52c605953911699e5b55c0091926f723683df5733cf5624af63da6b008ff35b"
 		labelsSize   = 665
 		labelsSHA256 = "3cc2fe3d692c1aa63b9e5ce67ce873486ac481f1b1ebf0cd0b18f91cb3f3257f"
 		licenseURL   = "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"
@@ -47,10 +47,10 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 	assert.Equal(t, "https://huggingface.co/"+repo, entry.UpstreamURL)
 	assert.Contains(t, entry.Description, "default bat detection threshold (0.5)")
 	assert.NotContains(t, entry.Description, "0.7")
-	require.Len(t, entry.Variants, 2)
-	assert.Equal(t, "fp32-b8", entry.Variants[0].ID)
+	require.Len(t, entry.Variants, 3)
+	assert.Equal(t, "fp32-b9", entry.Variants[0].ID)
 	assert.True(t, entry.Variants[0].Default)
-	assert.Equal(t, "2.0", entry.Version)
+	assert.Equal(t, "3.0", entry.Version)
 	assert.Equal(t, []RepoDocument{{Repo: repo, Kind: "license", URL: licenseURL}}, EntryDocuments(&entry))
 
 	labelsPath := filepath.Join("testdata", belgiumTestLabelsFile)
@@ -79,29 +79,38 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 	}, entry.Files)
 }
 
-// TestBatBelgiumBuild6InstallIsOfferedBuild8 checks that an install of build 6
-// (the unversioned model file) is recognised and offered build 8.
-func TestBatBelgiumBuild6InstallIsOfferedBuild8(t *testing.T) {
+// TestBatBelgiumOlderInstallsAreOfferedBuild9 checks that installs of build 6
+// (the unversioned model file) and build 8 are recognised and offered build 9.
+func TestBatBelgiumOlderInstallsAreOfferedBuild9(t *testing.T) {
 	t.Parallel()
 
-	const b6ModelFile = "BattyBirdNET-Belgium-256kHz_fp32.onnx"
 	entry, ok := GetCatalogEntry("battybirdnet-belgium")
 	require.True(t, ok)
 
-	subdir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(subdir, b6ModelFile), []byte("b6"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(subdir, belgiumTestLabelsFile), []byte("labels"), 0o600))
+	for _, tc := range []struct {
+		modelFile, variantID, version string
+	}{
+		{"BattyBirdNET-Belgium-256kHz_fp32.onnx", "fp32", "1.0"},
+		{"BattyBirdNET-Belgium-256kHz_b8_fp32.onnx", "fp32-b8", "2.0"},
+	} {
+		t.Run(tc.variantID, func(t *testing.T) {
+			t.Parallel()
+			subdir := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(subdir, tc.modelFile), []byte("old"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(subdir, belgiumTestLabelsFile), []byte("labels"), 0o600))
 
-	im, ok := scanVariantEntry(&entry, subdir, b6ModelFile)
-	require.True(t, ok, "the build 6 file is recognised as an install")
-	assert.Equal(t, "fp32", im.VariantID)
-	assert.Equal(t, "1.0", VariantVersion(&entry, im.VariantID))
+			im, ok := scanVariantEntry(&entry, subdir, tc.modelFile)
+			require.True(t, ok, "the older build file is recognised as an install")
+			assert.Equal(t, tc.variantID, im.VariantID)
+			assert.Equal(t, tc.version, VariantVersion(&entry, im.VariantID))
 
-	next, ok := VariantUpdate(&entry, im.VariantID)
-	require.True(t, ok, "build 6 is offered an update")
-	assert.Equal(t, "fp32-b8", next.ID)
-	assert.Equal(t, "2.0", VariantVersion(&entry, next.ID))
+			next, ok := VariantUpdate(&entry, im.VariantID)
+			require.True(t, ok, "the older build is offered an update")
+			assert.Equal(t, "fp32-b9", next.ID)
+			assert.Equal(t, "3.0", VariantVersion(&entry, next.ID))
+		})
+	}
 
-	_, ok = VariantUpdate(&entry, "fp32-b8")
-	assert.False(t, ok, "build 8 has no update")
+	_, ok = VariantUpdate(&entry, "fp32-b9")
+	assert.False(t, ok, "build 9 has no update")
 }

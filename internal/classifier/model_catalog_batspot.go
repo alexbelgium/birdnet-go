@@ -22,7 +22,7 @@ func batSpotCatalogEntry() CatalogEntry {
 	return CatalogEntry{
 		ID:              conf.ModelIDBatSpot,
 		Name:            detection.ModelNameBatSpot,
-		Description:     "Search-phase call classifier for European bats. Requires ultrasonic capture at 250 kHz or higher.",
+		Description:     "Search-phase call classifier for European bats. Requires ultrasonic capture at 192 kHz or higher; 256 kHz or higher is recommended.",
 		Author:          "Smeele et al. (BatSpot), ONNX conversion by alexbelgium",
 		License:         "CC-BY-4.0",
 		CommercialUse:   true,

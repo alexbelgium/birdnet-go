@@ -3,7 +3,7 @@
 package classifier
 
 // catalogDocuments lists the licence and policy documents of each model repo, as
-// pinned by the vendored model manifests.
+// pinned by the vendored acoustic-models manifests.
 var catalogDocuments = map[string][]CatalogDocument{
 	"alexbelgium/BSG-BAT-Belgium": {
 		{Kind: "license", URL: "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"},

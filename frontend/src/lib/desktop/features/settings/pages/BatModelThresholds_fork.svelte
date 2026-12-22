@@ -4,10 +4,20 @@
   import Checkbox from '$lib/desktop/components/forms/Checkbox.svelte';
   import NumberField from '$lib/desktop/components/forms/NumberField.svelte';
 
+  interface Props {
+    /** Show the BatSpot threshold (BatSpot is installed). */
+    showBatSpot?: boolean;
+  }
+  let { showBatSpot = false }: Props = $props();
+
   const minimumThreshold = 0.1;
+  /** Backend default of batspot.threshold. */
+  const batSpotDefaultThreshold = 0.5;
   let store = $derived($settingsStore);
   let sharedThreshold = $derived(store.formData.bat?.threshold ?? 0.5);
   let threshold = $derived(store.formData.forkModels?.batDetect2?.threshold ?? 0);
+
+  let batSpotThreshold = $derived(store.formData.batspot?.threshold ?? batSpotDefaultThreshold);
 
   function updateThreshold(threshold: number) {
     const current = store.formData.forkModels;
@@ -35,3 +45,14 @@
   disabled={store.isLoading || store.isSaving || threshold === 0}
   helpText={t('analysis.detection.batThresholdOverride.helpText')}
 />
+{#if showBatSpot}
+  <NumberField
+    label={`BatSpot: ${t('analysis.detection.batThreshold.label')}`}
+    value={batSpotThreshold}
+    onUpdate={value => settingsActions.updateSection('batspot', { threshold: value })}
+    min={0.01}
+    max={0.99}
+    step={0.01}
+    disabled={store.isLoading || store.isSaving}
+  />
+{/if}

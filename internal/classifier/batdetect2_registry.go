@@ -18,7 +18,8 @@ func init() {
 		ConfigAliases: []string{conf.ModelIDBatDetect2}, rangeFilterCompat: rangeFilterCompatNone, scheduleGated: true,
 		taxonGroup: TaxonGroupBat,
 	}
-	// Rebuild on global backend, OpenVINO device, library, and thread changes.
+	// Rebuild on a model variant swap and on global inference setting changes.
+	// The model itself always runs on ONNX Runtime.
 	openvinoCapableSecondaryBuilders[RegistryIDBatDetect2] = func(o *Orchestrator, settings *conf.Settings, threads int) (ModelInstance, error) {
 		paths := settings.ForkModels.BatDetect2
 		res, err := o.resolveBatONNXFiles(RegistryIDBatDetect2, ModelRegistry[RegistryIDBatDetect2].DetectionName, settings.BirdNET.ONNXRuntimePath, modelFileSet{model: paths.ModelPath, labels: paths.LabelPath})
@@ -48,7 +49,5 @@ func batDetect2ConfigFor(settings *conf.Settings, modelPath, labelPath string, t
 	return &BatDetect2ModelConfig{
 		ModelPath: modelPath, LabelPath: labelPath, Threads: threads,
 		ONNXRuntimePath: settings.BirdNET.ONNXRuntimePath,
-		Backend:         settings.BirdNET.Backend, OpenVINOPath: settings.BirdNET.OpenVINOPath,
-		OpenVINODevice: settings.BirdNET.OpenVINODevice,
 	}
 }

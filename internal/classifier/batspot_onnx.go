@@ -176,9 +176,9 @@ func (b *batSpot) Predict(ctx context.Context, samples [][]float32) ([]datastore
 	defer span.Finish()
 	start := time.Now()
 
-	if len(samples) == 0 || len(samples[0]) != b.Spec().ClipSampleCount() {
+	if len(samples) != 1 || len(samples[0]) != b.Spec().ClipSampleCount() {
 		span.markErrored(errTypeEmptySample)
-		return nil, fmt.Errorf("BatSpot requires a contiguous clip of %d samples", b.Spec().ClipSampleCount())
+		return nil, fmt.Errorf("BatSpot requires one contiguous clip of %d samples", b.Spec().ClipSampleCount())
 	}
 
 	b.mu.Lock()
