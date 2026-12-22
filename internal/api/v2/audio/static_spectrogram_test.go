@@ -229,6 +229,26 @@ func TestDetectSourceSampleRate(t *testing.T) {
 		require.NoError(t, err)
 		return out
 	}
+	// pulse adds a 5 ms, 60 kHz tone at 50 ms to audio captured at captureRate.
+	pulse := func(pcm []byte, amplitude float64) []byte {
+		const start, length = captureRate / 20, captureRate / 200
+		for i := range length {
+			at := pcm[(start+i)*staticSpectrogramBytesPerSample:]
+			tone := amplitude * 32767 * math.Sin(2*math.Pi*60000*float64(i)/captureRate)
+			sample := int16(binary.LittleEndian.Uint16(at)) + int16(tone) //nolint:gosec // G115: PCM bit reinterpretation
+			binary.LittleEndian.PutUint16(at, uint16(sample))             //nolint:gosec // G115: PCM bit reinterpretation
+		}
+		return pcm
+	}
+	// clicks is silence with a full-scale click every 100 ms.
+	clicks := func(rate int) []byte {
+		pcm := make([]byte, rate*2*staticSpectrogramBytesPerSample)
+		for i := 0; i < len(pcm); i += rate / 10 * staticSpectrogramBytesPerSample {
+			binary.LittleEndian.PutUint16(pcm[i:], 32767)
+		}
+		return pcm
+	}
+	silence := func() []byte { return make([]byte, captureRate*10*staticSpectrogramBytesPerSample) }
 	toSamples := func(pcm []byte) []int16 {
 		samples := make([]int16, len(pcm)/staticSpectrogramBytesPerSample)
 		for i := range samples {
@@ -245,6 +265,10 @@ func TestDetectSourceSampleRate(t *testing.T) {
 		{"loud_48k_upsampled", upsample(noise(48000, 0.5), 48000), 48000},
 		{"quiet_48k_upsampled", upsample(noise(48000, 0.001), 48000), 48000},
 		{"loud_96k_upsampled", upsample(noise(96000, 0.5), 96000), 96000},
+		{"loud_clicks_48k_upsampled", upsample(clicks(48000), 48000), 48000},
+		{"loud_pulse_in_silence", pulse(silence(), 0.5), captureRate},
+		{"faint_pulse_in_silence", pulse(silence(), 0.0005), captureRate},
+		{"pulse_over_upsampled_floor", pulse(upsample(noise(48000, 0.1), 48000), 0.01), captureRate},
 		{"native_192k", noise(captureRate, 0.01), captureRate},
 		{"very_quiet_native_192k", noise(captureRate, 0.0002), captureRate},
 	}

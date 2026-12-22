@@ -39,9 +39,10 @@ const (
 	staticSpectrogramBytesPerSample  = staticSpectrogramBitDepth / 8
 	staticSpectrogramMinDB           = -100.0
 	staticSpectrogramMaxDB           = -20.0
-	// staticSpectrogramDetectFrames caps the FFT frames averaged to detect the
-	// real source rate.
-	staticSpectrogramDetectFrames = 64
+	// staticSpectrogramPulseFactor is how far above the empty-band limit a single
+	// frame must be to count as a pulse. It leaves room for the resampler leakage of
+	// a loud click.
+	staticSpectrogramPulseFactor = 5
 )
 
 // staticSpectrogramSourceRates are the real source rates checked, lowest first,
@@ -258,6 +259,9 @@ func (c *staticSpectrogramConsumer) samples() []int16 {
 // ultrasonic mic, sits clearly above that floor. The band checked starts at 1.25x
 // the candidate Nyquist to stay clear of the resampler's transition band. The
 // lowest candidate whose band is at the floor wins; otherwise captureRate is real.
+// The band must be at the floor on average and in every frame, so a short bat pulse
+// is never cropped. The frames are the image's columns: what they miss, the image
+// does not show either.
 func detectSourceSampleRate(samples []int16, captureRate int) int {
 	if len(samples) < staticSpectrogramFFTSize {
 		return captureRate
@@ -268,38 +272,43 @@ func detectSourceSampleRate(samples []int16, captureRate int) int {
 		windowPower += w * w
 	}
 
-	// Average the power spectrum over evenly spread frames.
-	half := staticSpectrogramFFTSize / 2
-	power := make([]float64, half)
-	frames := min(staticSpectrogramDetectFrames, len(samples)/staticSpectrogramFFTSize)
-	step := (len(samples) - staticSpectrogramFFTSize) / max(frames-1, 1)
+	// Per candidate, the mean bin power of its band: summed over the frames, and in
+	// the loudest frame.
+	var sum, peak [len(staticSpectrogramSourceRates)]float64
+	binHz := float64(captureRate) / staticSpectrogramFFTSize
+	top := int(float64(captureRate) / 2 * 0.95 / binHz)
+	bandStart := func(rate int) int { return int(float64(rate) / 2 * 1.25 / binHz) }
+	maxStart := len(samples) - staticSpectrogramFFTSize
 	buf := make([]complex128, staticSpectrogramFFTSize)
-	for f := range frames {
-		start := f * step
+	for x := range staticSpectrogramWidth {
+		start := x * maxStart / (staticSpectrogramWidth - 1)
 		for i := range staticSpectrogramFFTSize {
 			buf[i] = complex(float64(samples[start+i])/32768.0*window[i], 0)
 		}
 		staticSpectrogramFFT(buf)
-		for bin := range half {
-			power[bin] += real(buf[bin])*real(buf[bin]) + imag(buf[bin])*imag(buf[bin])
+		for c, rate := range staticSpectrogramSourceRates {
+			bottom := bandStart(rate)
+			if bottom >= top {
+				continue
+			}
+			var band float64
+			for _, v := range buf[bottom:top] {
+				band += real(v)*real(v) + imag(v)*imag(v)
+			}
+			band /= float64(top - bottom)
+			sum[c] += band
+			peak[c] = max(peak[c], band)
 		}
 	}
 
 	// Rounding noise of 16-bit PCM has variance 1/12 LSB^2 per sample; treat a
 	// band within 3 dB (2x) of it as empty.
-	emptyBandPower := 2 * float64(frames) * windowPower / 12 / (32768.0 * 32768.0)
-	binHz := float64(captureRate) / staticSpectrogramFFTSize
-	top := int(float64(captureRate) / 2 * 0.95 / binHz)
-	for _, rate := range staticSpectrogramSourceRates {
-		bottom := int(float64(rate) / 2 * 1.25 / binHz)
-		if rate >= captureRate || bottom >= top {
+	emptyBandPower := 2 * windowPower / 12 / (32768.0 * 32768.0)
+	for c, rate := range staticSpectrogramSourceRates {
+		if rate >= captureRate || bandStart(rate) >= top {
 			continue
 		}
-		var band float64
-		for bin := bottom; bin < top; bin++ {
-			band += power[bin]
-		}
-		if band/float64(top-bottom) < emptyBandPower {
+		if sum[c]/staticSpectrogramWidth < emptyBandPower && peak[c] < staticSpectrogramPulseFactor*emptyBandPower {
 			return rate
 		}
 	}
