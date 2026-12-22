@@ -56,4 +56,28 @@ describe('fork bat thresholds', () => {
     renderTyped(BatModelThresholds);
     expect(screen.queryByRole('spinbutton', { name: /BatSpot/ })).toBeNull();
   });
+  describe('recommended BSG-BAT Belgium threshold', () => {
+    const belgium = { id: 'bsg-bat-belgium', installed: true, registryId: 'BSG_BAT' };
+    const stock = { id: 'bsg-bat', installed: true, registryId: 'BSG_BAT' };
+
+    it('is applied on request and then no longer offered', async () => {
+      settingsActions.updateSection('bsgbat', { threshold: 0.5, stepFrames: 300 });
+      renderTyped(BatModelThresholds, {
+        props: { catalog: [belgium, { ...stock, installed: false }] },
+      });
+      expect(get(settingsStore).formData.bsgbat?.threshold).toBe(0.5);
+      await fireEvent.click(screen.getByRole('button'));
+      expect(get(settingsStore).formData.bsgbat).toEqual({ threshold: 0.87, stepFrames: 300 });
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it.each([
+      { name: 'BSG-BAT Belgium is not installed', catalog: [stock] },
+      { name: 'the stock BSG-BAT is installed too', catalog: [stock, belgium] },
+    ])('is not offered when $name', ({ catalog }) => {
+      settingsActions.updateSection('bsgbat', { threshold: 0.5 });
+      renderTyped(BatModelThresholds, { props: { catalog } });
+      expect(screen.queryByText(/BSG-BAT Belgium/)).toBeNull();
+    });
+  });
 });
