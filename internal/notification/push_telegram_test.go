@@ -2,6 +2,7 @@
 package notification
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -79,6 +80,32 @@ func newShoutrrrProviderWithTelegramServer(serverURL, shoutrrrURL string) *Shout
 	p := NewShoutrrrProvider("test", true, []string{shoutrrrURL}, nil, 5*time.Second)
 	p.telegramAPIBase = serverURL
 	return p
+}
+
+func TestTelegramPhotoUsesProviderTimeout(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+
+	p := NewShoutrrrProvider("test", true, []string{"telegram://token@telegram?chats=-100"}, nil, 50*time.Millisecond)
+	p.telegramAPIBase = server.URL
+	n := NewNotification(TypeDetection, PriorityHigh, "Title", "Body")
+	n.Metadata = map[string]any{"bg_image_url": "https://example.com/bird.jpg"}
+
+	// The dispatcher's deadline is longer than the provider's timeout.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	err := p.Send(ctx, n)
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.NoError(t, ctx.Err(), "the provider timeout must end the request, not the caller's deadline")
 }
 
 func TestParseTelegramShoutrrrURLs(t *testing.T) {

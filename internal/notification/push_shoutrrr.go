@@ -97,12 +97,7 @@ func (s *ShoutrrrProvider) ValidateConfig() error {
 		return privacy.WrapError(err)
 	}
 	s.sender = sender
-	// Apply configured timeout; fall back to a sane default to prevent indefinite hangs
-	if s.timeout > 0 {
-		s.sender.Timeout = s.timeout
-	} else {
-		s.sender.Timeout = shoutrrrDefaultTimeout
-	}
+	s.sender.Timeout = s.sendTimeout()
 	s.sender.SetLogger(log.New(io.Discard, "", 0))
 
 	// For mixed Telegram+other-service configs, build a separate Shoutrrr sender
@@ -127,6 +122,15 @@ func (s *ShoutrrrProvider) ValidateConfig() error {
 		}
 	}
 	return nil
+}
+
+// sendTimeout returns the configured timeout, or a sane default to prevent
+// indefinite hangs.
+func (s *ShoutrrrProvider) sendTimeout() time.Duration {
+	if s.timeout > 0 {
+		return s.timeout
+	}
+	return shoutrrrDefaultTimeout
 }
 
 func (s *ShoutrrrProvider) Send(ctx context.Context, n *Notification) error {
@@ -157,7 +161,11 @@ func (s *ShoutrrrProvider) sendWithTelegramPhotos(ctx context.Context, n *Notifi
 	sends := make([]func() error, 0, len(s.telegramChats)+1)
 	for i := range s.telegramChats {
 		sends = append(sends, func() error {
-			return sendTelegramPhoto(ctx, s.telegramClient, s.telegramAPIBase, &s.telegramChats[i], imgURL, caption)
+			// The HTTP client's own timeout does not apply when ctx has a deadline,
+			// and the dispatcher's may be longer than this provider's.
+			chatCtx, cancel := context.WithTimeout(ctx, s.sendTimeout())
+			defer cancel()
+			return sendTelegramPhoto(chatCtx, s.telegramClient, s.telegramAPIBase, &s.telegramChats[i], imgURL, caption)
 		})
 	}
 	if s.nonTelegramSender != nil {
