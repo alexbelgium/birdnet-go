@@ -1495,16 +1495,6 @@ type BatConfig struct {
 	Gate                BatGateConfig               `yaml:"gate" json:"gate"`                                           // pre-inference gate for selected bat models
 }
 
-// BatGateConfig controls the signal check run before selected bat models. It skips
-// windows with no ultrasonic event, or whose only events repeat at the mains
-// period (interference locked to 50/60 Hz).
-type BatGateConfig struct {
-	Models      []string `yaml:"models" json:"models"`           // classifier registry IDs; empty disables the gate
-	DryRun      bool     `yaml:"dryrun" json:"dryRun"`           // log signal rejections without blocking valid-rate audio
-	MainsHz     int      `yaml:"mainshz" json:"mainsHz"`         // mains frequency of the interference, 50 or 60
-	Sensitivity string   `yaml:"sensitivity" json:"sensitivity"` // high, normal or low; anything else means normal
-}
-
 // UltrasonicFilterConfig controls the post-detection ultrasonic validation filter for bat detections.
 // The filter measures temporal variability of ultrasonic energy (US frame CV) in the audio window it is given, at the model's analysis rate.
 // Real bat echolocation produces bursts of ultrasonic energy (high CV), while false positives

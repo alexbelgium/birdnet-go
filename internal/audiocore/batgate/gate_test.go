@@ -254,8 +254,8 @@ func TestCheck_ClippedShortCallsPassAfterResampling(t *testing.T) {
 		rs, err := resample.NewResampler(src, rate)
 		require.NoError(t, err)
 		out, err := rs.ResampleInto(pcm)
-		rs.Close()
 		require.NoError(t, err)
+		require.NoError(t, rs.Close())
 		s := make([]float32, len(out)/2)
 		_, err = dsppcm.BytesToFloat32(s, out)
 		require.NoError(t, err)
@@ -265,16 +265,12 @@ func TestCheck_ClippedShortCallsPassAfterResampling(t *testing.T) {
 	}
 }
 
-func TestCheck_RejectsInsufficientSourceRate(t *testing.T) {
+func TestCheck_SourceRate(t *testing.T) {
 	t.Parallel()
-	for _, rate := range []int{0, 48000, 95999} {
-		v := Check(nil, 256000, rate, 50, SensitivityNormal)
-		assert.True(t, v.Skip, "source rate %d", rate)
-		if rate == 0 {
-			assert.Equal(t, ReasonSourceRateUnknown, v.Reason)
-		} else {
-			assert.Equal(t, ReasonSourceRateTooLow, v.Reason)
-		}
+	assert.Equal(t, Verdict{Reason: ReasonSourceRateUnknown}, Check(noiseWindow(t), testRate, 0, 50, SensitivityNormal),
+		"a window of unknown source rate passes")
+	for _, rate := range []int{48000, 95999} {
+		assert.Equal(t, Verdict{Skip: true, Reason: ReasonSourceRateTooLow}, Check(nil, testRate, rate, 50, SensitivityNormal), "source rate %d", rate)
 	}
 	for _, rate := range []int{96000, 192000} {
 		v := Check(noiseWindow(t), testRate, rate, 50, SensitivityNormal)
@@ -458,14 +454,14 @@ func TestCheck_Sensitivity(t *testing.T) {
 	assert.True(t, check(short, SensitivityLow).Skip)
 
 	// Clear calls pass at every level, and an unset or unknown level is normal.
-	clear := noiseWindow(t)
+	loud := noiseWindow(t)
 	for _, at := range irregular(4) {
-		addSweep(clear, at, 0.005, 75000, 45000, 0.3)
+		addSweep(loud, at, 0.005, 75000, 45000, 0.3)
 	}
 	for _, sens := range []Sensitivity{SensitivityHigh, SensitivityNormal, SensitivityLow} {
-		assert.False(t, check(clear, sens).Skip, "%s", sens)
+		assert.False(t, check(loud, sens).Skip, "%s", sens)
 	}
-	for _, s := range [][]float32{faint, short, clear} {
+	for _, s := range [][]float32{faint, short, loud} {
 		assert.Equal(t, check(s, SensitivityNormal), check(s, ""))
 		assert.Equal(t, check(s, SensitivityNormal), check(s, "other"))
 	}

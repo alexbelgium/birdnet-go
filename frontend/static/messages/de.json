@@ -5893,7 +5893,7 @@
       },
       "batGate": {
         "label": "Vorfilter vor der Analyse",
-        "helpText": "Prüft jedes Audiofenster, bevor die ausgewählten Modelle laufen, und überspringt es, wenn es keinen fledermausähnlichen Ultraschall, nur Klicks oder nur Netzstörungen enthält. Das spart CPU und vermeidet Fehlerkennungen, ein sehr leiser Ruf kann jedoch verpasst werden. Ist kein Modell ausgewählt, ist der Filter aus. Ausgewählte Modelle laufen nie mit Quellen unter 96 kHz oder mit unbekannter Abtastrate, auch nicht im Testlauf."
+        "helpText": "Prüft jedes Audiofenster, bevor die ausgewählten Modelle laufen, und überspringt es, wenn es keinen fledermausähnlichen Ultraschall, nur Klicks oder nur Netzstörungen enthält. Das spart CPU und vermeidet Fehlerkennungen, ein sehr leiser Ruf kann jedoch verpasst werden. Ist kein Modell ausgewählt, ist der Filter aus. Audio von Quellen unter 96 kHz wird immer übersprungen, Quellen mit unbekannter Abtastrate werden nicht geprüft."
       },
       "batGateSensitivity": {
         "label": "Empfindlichkeit des Vorfilters",
@@ -5906,7 +5906,7 @@
       },
       "batGateDryRun": {
         "label": "Testlauf (nur Protokoll)",
-        "helpText": "Protokolliert, was der Filter überspringen würde, führt die ausgewählten Modelle aber trotzdem aus, damit Sie ihn prüfen können, bevor Sie sich auf ihn verlassen. Quellen unter 96 kHz oder mit unbekannter Abtastrate bleiben blockiert."
+        "helpText": "Protokolliert, was der Filter überspringen würde, führt die ausgewählten Modelle aber trotzdem aus, damit Sie ihn prüfen können, bevor Sie sich auf ihn verlassen."
       },
       "batFalsePositiveFilter": {
         "label": "Fledermaus-Falsch-Positiv-Filter",

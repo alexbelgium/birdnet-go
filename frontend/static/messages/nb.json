@@ -5893,7 +5893,7 @@
       },
       "batGate": {
         "label": "Forfilter før analyse",
-        "helpText": "Kontrollerer hvert lydvindu før de valgte modellene kjøres, og hopper over det når det ikke inneholder flaggermuslignende ultralyd, bare klikk eller bare nettstøy. Det sparer CPU og unngår falske positiver, men et svært svakt rop kan bli oversett. Når ingen modell er valgt, er filteret av. Valgte modeller kjøres aldri på kilder under 96 kHz eller med ukjent samplingsfrekvens, heller ikke i testmodus."
+        "helpText": "Kontrollerer hvert lydvindu før de valgte modellene kjøres, og hopper over det når det ikke inneholder flaggermuslignende ultralyd, bare klikk eller bare nettstøy. Det sparer CPU og unngår falske positiver, men et svært svakt rop kan bli oversett. Når ingen modell er valgt, er filteret av. Lyd fra kilder under 96 kHz hoppes alltid over; kilder med ukjent samplingsfrekvens kontrolleres ikke."
       },
       "batGateSensitivity": {
         "label": "Filterets følsomhet",
@@ -5906,7 +5906,7 @@
       },
       "batGateDryRun": {
         "label": "Testmodus (kun logg)",
-        "helpText": "Logger hva filteret ville hoppet over, men kjører fortsatt de valgte modellene, slik at du kan kontrollere det før du stoler på det. Kilder under 96 kHz eller med ukjent samplingsfrekvens forblir blokkert."
+        "helpText": "Logger hva filteret ville hoppet over, men kjører fortsatt de valgte modellene, slik at du kan kontrollere det før du stoler på det."
       },
       "batFalsePositiveFilter": {
         "label": "Falsk positiv-filter for flaggermus",

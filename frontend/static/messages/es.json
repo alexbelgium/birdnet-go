@@ -5893,7 +5893,7 @@
       },
       "batGate": {
         "label": "Filtro previo al análisis",
-        "helpText": "Comprueba cada ventana de audio antes de ejecutar los modelos seleccionados y la omite cuando no contiene ultrasonidos similares a los de un murciélago, solo clics o solo interferencias de la red eléctrica. Ahorra CPU y evita falsos positivos, pero puede perderse una llamada muy débil. Si no hay ningún modelo seleccionado, el filtro está desactivado. Los modelos seleccionados nunca se ejecutan con fuentes por debajo de 96 kHz o de frecuencia de muestreo desconocida, ni siquiera en modo de prueba."
+        "helpText": "Comprueba cada ventana de audio antes de ejecutar los modelos seleccionados y la omite cuando no contiene ultrasonidos similares a los de un murciélago, solo clics o solo interferencias de la red eléctrica. Ahorra CPU y evita falsos positivos, pero puede perderse una llamada muy débil. Si no hay ningún modelo seleccionado, el filtro está desactivado. El audio de fuentes por debajo de 96 kHz se omite siempre; las fuentes de frecuencia de muestreo desconocida no se comprueban."
       },
       "batGateSensitivity": {
         "label": "Sensibilidad del filtro",
@@ -5906,7 +5906,7 @@
       },
       "batGateDryRun": {
         "label": "Modo de prueba (solo registro)",
-        "helpText": "Registra lo que el filtro omitiría, pero ejecuta igualmente los modelos seleccionados, para que pueda comprobarlo antes de confiar en él. Las fuentes por debajo de 96 kHz o de frecuencia de muestreo desconocida siguen bloqueadas."
+        "helpText": "Registra lo que el filtro omitiría, pero ejecuta igualmente los modelos seleccionados, para que pueda comprobarlo antes de confiar en él."
       },
       "batFalsePositiveFilter": {
         "label": "Filtro de falsos positivos de murciélagos",

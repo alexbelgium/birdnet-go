@@ -24,7 +24,7 @@ type batGateStats struct {
 
 // batGateSkips runs the pre-inference bat gate on one window and reports whether
 // the window must not be sent to the model. It does nothing for non-bat models
-// or when the model is not selected. Dry run bypasses signal rejection only.
+// or when the model is not selected, and never skips in dry run.
 //
 // A skipped window was not scored, so the caller leaves it unanalyzed and the next
 // one reports a gap. That is intended: the model consensus filter then treats the
@@ -55,23 +55,27 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 
 		v = batgate.Check(samples, cfg.spec.EffectiveSampleRate(), sourceRate, gateCfg.MainsHz, batgate.Sensitivity(gateCfg.Sensitivity))
 	}
+	// An unusable rate decides every window of the source: say so once, and again if
+	// the rate recovers and is lost later.
 	invalidRate := v.Reason == batgate.ReasonSourceRateUnknown || v.Reason == batgate.ReasonSourceRateTooLow
-	// An unusable rate blocks every window, even in dry run: say so once, and
-	// again if the rate recovers and is lost later.
 	if invalidRate && !st.rateWarned {
-		m.logger.Warn("bat gate blocks all windows of this source: capture rate unknown or too low",
+		m.logger.Warn("bat gate cannot check this source",
 			logger.String("source_id", cfg.sourceID),
 			logger.String("model_id", cfg.modelID),
+			logger.String("reason", v.Reason),
+			logger.Bool("blocked", v.Skip && !gateCfg.DryRun),
 			logger.Int("source_rate", sourceRate),
 			logger.Int("minimum", batgate.MinSourceRate))
 	}
 	st.rateWarned = invalidRate
 	st.checked++
+	if invalidRate {
+		st.invalidRate++
+	}
 	if v.Skip {
 		st.skipped++
 		switch v.Reason {
-		case batgate.ReasonSourceRateUnknown, batgate.ReasonSourceRateTooLow:
-			st.invalidRate++
+		case batgate.ReasonSourceRateTooLow: // counted above
 		case batgate.ReasonMainsOnly:
 			st.mainsOnly++
 		case batgate.ReasonClicksOnly:
@@ -88,7 +92,7 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 		logger.String("model_id", cfg.modelID),
 		logger.Bool("skip", v.Skip),
 		logger.Int("source_rate", sourceRate),
-		logger.Bool("blocked", v.Skip && (invalidRate || !gateCfg.DryRun)),
+		logger.Bool("blocked", v.Skip && !gateCfg.DryRun),
 		logger.Bool("dry_run", gateCfg.DryRun),
 		logger.String("reason", v.Reason),
 		logger.Int("events", v.Events),
@@ -112,5 +116,5 @@ func (m *BufferManager) batGateSkips(cfg *monitorConfig, data []byte, st *batGat
 			logger.Int("invalid_rate", st.invalidRate))
 	}
 
-	return v.Skip && (invalidRate || !gateCfg.DryRun)
+	return v.Skip && !gateCfg.DryRun
 }

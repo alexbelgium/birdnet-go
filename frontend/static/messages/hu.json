@@ -5893,7 +5893,7 @@
       },
       "batGate": {
         "label": "Elemzés előtti szűrő",
-        "helpText": "A kiválasztott modellek futtatása előtt minden hangablakot ellenőriz, és kihagyja, ha nincs benne denevérre utaló ultrahang, csak kattanások vagy csak hálózati zavar. Kíméli a processzort és csökkenti a téves észleléseket, de egy nagyon halk hívás kimaradhat. Ha nincs kiválasztott modell, a szűrő ki van kapcsolva. A kiválasztott modellek soha nem futnak 96 kHz alatti vagy ismeretlen mintavételezésű forrásokon, próbaüzemben sem."
+        "helpText": "A kiválasztott modellek futtatása előtt minden hangablakot ellenőriz, és kihagyja, ha nincs benne denevérre utaló ultrahang, csak kattanások vagy csak hálózati zavar. Kíméli a processzort és csökkenti a téves észleléseket, de egy nagyon halk hívás kimaradhat. Ha nincs kiválasztott modell, a szűrő ki van kapcsolva. A 96 kHz alatti források hangját mindig kihagyja, az ismeretlen mintavételezésű forrásokat nem ellenőrzi."
       },
       "batGateSensitivity": {
         "label": "A szűrő érzékenysége",
@@ -5906,7 +5906,7 @@
       },
       "batGateDryRun": {
         "label": "Próbaüzem (csak naplózás)",
-        "helpText": "Naplózza, mit hagyna ki a szűrő, de a kiválasztott modelleket továbbra is futtatja, így ellenőrizheti, mielőtt megbízna benne. A 96 kHz alatti vagy ismeretlen mintavételezésű források továbbra is blokkolva maradnak."
+        "helpText": "Naplózza, mit hagyna ki a szűrő, de a kiválasztott modelleket továbbra is futtatja, így ellenőrizheti, mielőtt megbízna benne."
       },
       "batFalsePositiveFilter": {
         "label": "Denevér hamis pozitív szűrő",

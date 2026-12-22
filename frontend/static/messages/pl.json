@@ -5893,7 +5893,7 @@
       },
       "batGate": {
         "label": "Filtr przed analizą",
-        "helpText": "Sprawdza każde okno audio przed uruchomieniem wybranych modeli i pomija je, gdy nie zawiera ultradźwięków podobnych do nietoperzy, a jedynie trzaski lub zakłócenia z sieci elektrycznej. Oszczędza to procesor i ogranicza fałszywe wykrycia, ale bardzo słaby głos może zostać pominięty. Gdy nie wybrano żadnego modelu, filtr jest wyłączony. Wybrane modele nigdy nie działają na źródłach poniżej 96 kHz lub o nieznanej częstotliwości próbkowania, nawet w trybie testowym."
+        "helpText": "Sprawdza każde okno audio przed uruchomieniem wybranych modeli i pomija je, gdy nie zawiera ultradźwięków podobnych do nietoperzy, a jedynie trzaski lub zakłócenia z sieci elektrycznej. Oszczędza to procesor i ogranicza fałszywe wykrycia, ale bardzo słaby głos może zostać pominięty. Gdy nie wybrano żadnego modelu, filtr jest wyłączony. Dźwięk ze źródeł poniżej 96 kHz jest zawsze pomijany, a źródła o nieznanej częstotliwości próbkowania nie są sprawdzane."
       },
       "batGateSensitivity": {
         "label": "Czułość filtra",
@@ -5906,7 +5906,7 @@
       },
       "batGateDryRun": {
         "label": "Tryb testowy (tylko dziennik)",
-        "helpText": "Zapisuje w dzienniku, co filtr by pominął, ale nadal uruchamia wybrane modele, aby można było go sprawdzić, zanim się na nim polega. Źródła poniżej 96 kHz lub o nieznanej częstotliwości próbkowania pozostają zablokowane."
+        "helpText": "Zapisuje w dzienniku, co filtr by pominął, ale nadal uruchamia wybrane modele, aby można było go sprawdzić, zanim się na nim polega."
       },
       "batFalsePositiveFilter": {
         "label": "Filtr fałszywie pozytywnych nietoperzy",

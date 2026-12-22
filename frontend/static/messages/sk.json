@@ -5893,7 +5893,7 @@
       },
       "batGate": {
         "label": "Filter pred analýzou",
-        "helpText": "Skontroluje každé zvukové okno pred spustením vybraných modelov a preskočí ho, ak neobsahuje ultrazvuk podobný netopierom, iba cvaknutia alebo iba rušenie z elektrickej siete. Šetrí CPU a obmedzuje falošné detekcie, veľmi slabé volanie však môže uniknúť. Ak nie je vybraný žiadny model, filter je vypnutý. Vybrané modely sa nikdy nespustia na zdrojoch pod 96 kHz alebo s neznámou vzorkovacou frekvenciou, ani v skúšobnom režime."
+        "helpText": "Skontroluje každé zvukové okno pred spustením vybraných modelov a preskočí ho, ak neobsahuje ultrazvuk podobný netopierom, iba cvaknutia alebo iba rušenie z elektrickej siete. Šetrí CPU a obmedzuje falošné detekcie, veľmi slabé volanie však môže uniknúť. Ak nie je vybraný žiadny model, filter je vypnutý. Zvuk zo zdrojov pod 96 kHz sa vždy preskočí, zdroje s neznámou vzorkovacou frekvenciou sa nekontrolujú."
       },
       "batGateSensitivity": {
         "label": "Citlivosť filtra",
@@ -5906,7 +5906,7 @@
       },
       "batGateDryRun": {
         "label": "Skúšobný režim (iba protokol)",
-        "helpText": "Zaznamená, čo by filter preskočil, ale vybrané modely aj tak spustí, aby ste ho mohli overiť skôr, než sa naň spoľahnete. Zdroje pod 96 kHz alebo s neznámou vzorkovacou frekvenciou zostávajú blokované."
+        "helpText": "Zaznamená, čo by filter preskočil, ale vybrané modely aj tak spustí, aby ste ho mohli overiť skôr, než sa naň spoľahnete."
       },
       "batFalsePositiveFilter": {
         "label": "Filter falošne pozitívnych netopierov",

@@ -5893,7 +5893,7 @@
       },
       "batGate": {
         "label": "Esisuodatin ennen analyysiä",
-        "helpText": "Tarkistaa jokaisen ääni-ikkunan ennen valittujen mallien ajoa ja ohittaa sen, jos siinä ei ole lepakkomaista ultraääntä tai siinä on vain napsahduksia tai vain verkkovirran häiriöitä. Säästää suoritintehoa ja vähentää vääriä tunnistuksia, mutta hyvin heikko ääni voi jäädä huomaamatta. Jos mallia ei ole valittu, suodatin on pois käytöstä. Valittuja malleja ei koskaan ajeta lähteille, joiden näytteenottotaajuus on alle 96 kHz tai tuntematon, ei edes testitilassa."
+        "helpText": "Tarkistaa jokaisen ääni-ikkunan ennen valittujen mallien ajoa ja ohittaa sen, jos siinä ei ole lepakkomaista ultraääntä tai siinä on vain napsahduksia tai vain verkkovirran häiriöitä. Säästää suoritintehoa ja vähentää vääriä tunnistuksia, mutta hyvin heikko ääni voi jäädä huomaamatta. Jos mallia ei ole valittu, suodatin on pois käytöstä. Alle 96 kHz:n lähteiden ääni ohitetaan aina, ja lähteitä, joiden näytteenottotaajuus on tuntematon, ei tarkisteta."
       },
       "batGateSensitivity": {
         "label": "Suodattimen herkkyys",
@@ -5906,7 +5906,7 @@
       },
       "batGateDryRun": {
         "label": "Testitila (vain loki)",
-        "helpText": "Kirjaa lokiin, mitä suodatin ohittaisi, mutta ajaa valitut mallit silti, jotta voit tarkistaa sen toiminnan ennen kuin luotat siihen. Lähteet, joiden näytteenottotaajuus on alle 96 kHz tai tuntematon, pysyvät estettyinä."
+        "helpText": "Kirjaa lokiin, mitä suodatin ohittaisi, mutta ajaa valitut mallit silti, jotta voit tarkistaa sen toiminnan ennen kuin luotat siihen."
       },
       "batFalsePositiveFilter": {
         "label": "Lepakon väärien positiivisten suodatin",

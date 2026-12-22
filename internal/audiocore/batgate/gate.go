@@ -149,13 +149,13 @@ type Verdict struct {
 // sampleRate; sourceRate is the capture rate before any resampling (0 when
 // unknown); mainsHz is 60 for 60 Hz mains, anything else means 50 Hz;
 // sensitivity sets the event threshold.
-// Unknown or insufficient capture rates are rejected before signal analysis.
-// Other unjudgeable windows retain the existing pass-through behavior.
+// A source below MinSourceRate holds no bat calls and is skipped. A window that
+// cannot be judged, such as one of unknown source rate, passes.
 func Check(samples []float32, sampleRate, sourceRate, mainsHz int, sensitivity Sensitivity) Verdict {
 	pass := func(reason string) Verdict { return Verdict{Reason: reason} }
 
 	if sourceRate <= 0 {
-		return Verdict{Skip: true, Reason: ReasonSourceRateUnknown}
+		return pass(ReasonSourceRateUnknown)
 	}
 	if sourceRate < MinSourceRate {
 		return Verdict{Skip: true, Reason: ReasonSourceRateTooLow}
@@ -186,7 +186,7 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int, sensitivity S
 		// faint impulse is not taken for an event of the upper band.
 		click = markClicks(env, fr.floor, fr.flat, fr.clipped, eventFactorHigh)
 	}
-	isClick := func(f int) bool { return click != nil && click[f] }
+	isClick := func(f int) bool { return f < len(click) && click[f] }
 	// ignored marks the frames that are no event: clicks and mostly audible sounds.
 	ignored := make([]bool, len(env))
 	for f := range ignored {
@@ -231,30 +231,12 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int, sensitivity S
 		return skip(ReasonClicksOnly, 0)
 	}
 
-	// Fold the envelope on the mains period, take the per-phase median as the
-	// template of the repeating interference, and keep the period that explains
-	// the most variance: a coarse search over the grid drift, then a fine one
-	// around the best coarse period.
-	nominal := 1 / float64(mainsHz)
 	total := variance(env)
 	if total <= 0 {
 		v.Reason = ReasonNotMainsLocked
 		return v
 	}
-	coarseStep := 2 * periodSearchSpan * nominal / float64(periodSearchSteps-1)
-	bestPeriod, bestScore := 0.0, -1.0
-	try := func(period float64) {
-		if s := foldedVariance(env, hopSec, period) / total; s > bestScore {
-			bestScore, bestPeriod = s, period
-		}
-	}
-	for i := range periodSearchSteps {
-		try(nominal*(1-periodSearchSpan) + coarseStep*float64(i))
-	}
-	center := bestPeriod
-	for i := range periodRefineSteps {
-		try(center - coarseStep/2 + coarseStep*float64(i)/float64(periodRefineSteps-1))
-	}
+	bestPeriod, bestScore := fitMainsPeriod(env, hopSec, mainsHz, total)
 	v.LockScore = math.Min(1, math.Max(0, bestScore))
 	if v.LockScore < lockMinScore {
 		v.Reason = ReasonNotMainsLocked
@@ -271,6 +253,29 @@ func Check(samples []float32, sampleRate, sourceRate, mainsHz int, sensitivity S
 		return v
 	}
 	return skip(ReasonMainsOnly, bestPeriod)
+}
+
+// fitMainsPeriod folds the envelope on the mains period, takes the per-phase median
+// as the template of the repeating interference, and returns the period that explains
+// the largest share of the envelope variance total, with that share: a coarse search
+// over the grid drift, then a fine one around the best coarse period.
+func fitMainsPeriod(env []float64, hopSec float64, mainsHz int, total float64) (period, score float64) {
+	nominal := 1 / float64(mainsHz)
+	coarseStep := 2 * periodSearchSpan * nominal / float64(periodSearchSteps-1)
+	score = -1
+	try := func(p float64) {
+		if s := foldedVariance(env, hopSec, p) / total; s > score {
+			score, period = s, p
+		}
+	}
+	for i := range periodSearchSteps {
+		try(nominal*(1-periodSearchSpan) + coarseStep*float64(i))
+	}
+	center := period
+	for i := range periodRefineSteps {
+		try(center - coarseStep/2 + coarseStep*float64(i)/float64(periodRefineSteps-1))
+	}
+	return period, score
 }
 
 // frames is the per-frame view of one window that the gate judges, for ~1 ms
@@ -505,7 +510,7 @@ func countResidualEvents(bands [][]float64, click []bool, flat []float64, hopSec
 		}
 		n := len(tmpl)
 		for f, x := range band {
-			if x <= limit || (click != nil && click[f]) {
+			if x <= limit || (f < len(click) && click[f]) {
 				continue
 			}
 			ref := 0.0

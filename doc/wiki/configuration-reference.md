@@ -138,6 +138,10 @@ BatConfig holds configuration for bat detection using BirdNET v2.4 embeddings.
 | `bat.ultrasonicfilter.fftsize` | integer | FFT window size in samples (a power of 2, at least 2) |
 | `bat.ultrasonicfilter.hopsize` | integer | STFT hop size in samples, 1 to fftsize |
 | `bat.ultrasonicfilter.frequencysplithz` | integer | boundary between audible and ultrasonic bands in Hz |
+| `bat.gate.models` | string[] | classifier registry IDs; empty disables the gate |
+| `bat.gate.dryrun` | boolean | log what would be skipped, still run the models |
+| `bat.gate.mainshz` | integer | mains frequency of the interference, 50 or 60 |
+| `bat.gate.sensitivity` | string | high, normal or low; anything else means normal |
 
 ## batspot
 
