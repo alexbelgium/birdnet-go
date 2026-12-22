@@ -1113,6 +1113,7 @@ func (mm *ModelManager) Uninstall(catalogID string) error {
 	topologyChanged := false
 	defer func() {
 		if topologyChanged {
+			mm.loadFamilySurvivor(&entry)
 			mm.notifyTopologyChanged()
 		}
 	}()
@@ -2267,7 +2268,7 @@ func (mm *ModelManager) downloadModelFiles(ctx context.Context, entry *CatalogEn
 func (mm *ModelManager) hotLoadAfterInstall(log logger.Logger, entry *CatalogEntry, variantID string) error {
 	var loadErr error
 	if mm.orchestrator != nil && entry.RegistryID != "" {
-		if err := mm.orchestrator.LoadModel(entry.RegistryID); err != nil {
+		if err := mm.loadOrReloadFamily(entry.RegistryID); err != nil {
 			// Let the caller decide whether this is fatal, and log accordingly, rather than
 			// emit a fixed "available after restart" line that is untrue on the rollback path
 			// (where the failed variant is removed and does not persist).
