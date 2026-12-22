@@ -150,3 +150,16 @@ func TestBatDetect2DropEdgePeaks(t *testing.T) {
 	peaks := []batDetect2Peak{{0.9, 5, 0}, {0.8, 5, 15}, {0.7, 5, 16}, {0.6, 5, 546}, {0.5, 5, 547}, {0.4, 5, 562}}
 	assert.Equal(t, []batDetect2Peak{{0.7, 5, 16}, {0.6, 5, 546}}, batDetect2DropEdgePeaks(peaks, 563))
 }
+
+func TestBatDetect2RuntimeInfoAndClose(t *testing.T) {
+	t.Parallel()
+	model := &BatDetect2{batORTBase: &batORTBase{modelPath: "bat-fp32.onnx"}}
+	device, backend, precision := model.RuntimeInfo()
+	assert.Equal(t, deviceCPU, device)
+	assert.Equal(t, BackendONNX, backend)
+	assert.Equal(t, string(QuantizationFP32), precision)
+	require.NoError(t, model.Close())
+	require.NoError(t, model.Close(), "Close is idempotent")
+	_, err := model.Predict(t.Context(), [][]float32{make([]float32, batDetect2ExpectedSamples)})
+	require.ErrorContains(t, err, "classifier is closed")
+}
