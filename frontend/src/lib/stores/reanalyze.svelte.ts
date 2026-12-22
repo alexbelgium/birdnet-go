@@ -21,6 +21,7 @@ let detection = $state<Detection | null>(null);
 // Not cleared on close: the modal calls onClose before onCorrected/onDeleted, so
 // the callbacks must outlive the open state.
 let callbacks: ReanalyzeCallbacks = {};
+let close = () => {};
 
 /** Read-only view of the modal state for ReanalyzeHost. */
 export const reanalyzeState = {
@@ -30,12 +31,20 @@ export const reanalyzeState = {
   get callbacks() {
     return callbacks;
   },
+  /** Closes the modal only while it still shows the detection it was read for. */
+  get close() {
+    return close;
+  },
 };
 
 /** Open the reanalysis modal for a detection. */
 export function openReanalyze(target: Detection, cbs: ReanalyzeCallbacks = {}) {
   callbacks = cbs;
   detection = target;
+  const closeThis = () => {
+    if (close === closeThis) closeReanalyze();
+  };
+  close = closeThis;
 }
 
 /** Close the reanalysis modal. */

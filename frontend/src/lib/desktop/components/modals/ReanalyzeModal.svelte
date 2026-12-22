@@ -37,17 +37,22 @@
   let isRunning = $state(false);
   let result = $state<ReanalyzeResult | null>(null);
   let errorMessage = $state<string | null>(null);
-  let requestSeq = 0;
+  // Separate counters, so a write does not discard a reanalysis that is still running.
+  let inferenceSeq = 0;
+  let writeSeq = 0;
 
   let pendingCorrection = $state<ReanalyzePrediction | null>(null);
   let isCorrecting = $state(false);
   let isVerdictPending = $state(false);
+  // One write at a time: the server would keep whichever finishes last.
+  const isWriting = $derived(isCorrecting || isVerdictPending);
   let confirmingDelete = $state(false);
   let showAllRows = $state(false);
 
   $effect(() => {
     if (!isOpen || detectionId === null) return;
     untrack(() => {
+      writeSeq++;
       result = null;
       errorMessage = null;
       pendingCorrection = null;
@@ -70,18 +75,18 @@
 
   async function runReanalysis() {
     if (!detectionId) return;
-    const mySeq = ++requestSeq;
+    const mySeq = ++inferenceSeq;
     isRunning = true;
     errorMessage = null;
     try {
       const res = await reanalyzeDetection(detectionId);
-      if (mySeq !== requestSeq) return;
+      if (mySeq !== inferenceSeq) return;
       result = res;
     } catch (err) {
-      if (mySeq !== requestSeq) return;
+      if (mySeq !== inferenceSeq) return;
       errorMessage = err instanceof Error ? err.message : String(err);
     } finally {
-      if (mySeq === requestSeq) isRunning = false;
+      if (mySeq === inferenceSeq) isRunning = false;
     }
   }
 
@@ -114,8 +119,29 @@
     return { modelId: bestModel, confidence: bestConf };
   }
 
+  /**
+   * Starts a write and returns how to finish it. The callbacks are read now, because
+   * the modal can show another detection by the time the write is answered: the
+   * opener is then still told, but the modal is left alone.
+   */
+  function beginWrite() {
+    const mySeq = ++writeSeq;
+    const close = onClose;
+    const corrected = onCorrected;
+    const deleted = onDeleted;
+    const isCurrent = () => mySeq === writeSeq;
+    return {
+      isCurrent,
+      close: () => {
+        if (isCurrent()) close();
+      },
+      corrected: () => corrected?.(),
+      deleted: () => deleted?.(),
+    };
+  }
+
   async function confirmCorrection() {
-    if (!detectionId || !pendingCorrection || isCorrecting) return;
+    if (!detectionId || !pendingCorrection || isWriting) return;
     const choice = chooseModelForCorrection(pendingCorrection);
     if (!choice) {
       errorMessage =
@@ -123,7 +149,7 @@
       return;
     }
 
-    const mySeq = ++requestSeq;
+    const write = beginWrite();
     const target = detectionId;
     const scientificName = pendingCorrection.scientificName;
     isCorrecting = true;
@@ -133,62 +159,59 @@
         modelId: choice.modelId,
         confidence: choice.confidence,
       });
-      if (mySeq !== requestSeq) return;
       if (applied === null) {
-        onClose();
+        write.close();
         return;
       }
       toastActions.success(
         `Detection corrected to ${localizeSpeciesName(applied.scientificName, applied.commonName)}.`
       );
-      onClose();
-      onCorrected?.();
+      write.close();
+      write.corrected();
     } catch (err) {
       logger.error('Correction failed', err, {
         component: 'ReanalyzeModal',
         detectionId: target,
         scientific: scientificName,
       });
-      if (mySeq !== requestSeq) return;
+      if (!write.isCurrent()) return;
       errorMessage = err instanceof Error ? err.message : String(err);
     } finally {
-      if (mySeq === requestSeq) isCorrecting = false;
+      if (write.isCurrent()) isCorrecting = false;
     }
   }
 
   async function applyVerdict(verified: 'correct' | 'false_positive') {
-    if (!detectionId || isVerdictPending) return;
+    if (!detectionId || isWriting) return;
     const target = detectionId;
-    const mySeq = ++requestSeq;
+    const write = beginWrite();
     isVerdictPending = true;
     try {
       if (await setDetectionVerification(target, verified)) {
-        if (mySeq !== requestSeq) return;
-        onClose();
-        onCorrected?.();
+        write.close();
+        write.corrected();
       }
     } finally {
-      if (mySeq === requestSeq) isVerdictPending = false;
+      if (write.isCurrent()) isVerdictPending = false;
     }
   }
 
   async function confirmDelete() {
-    if (!detectionId || isVerdictPending) return;
-    const mySeq = ++requestSeq;
+    if (!detectionId || isWriting) return;
+    const write = beginWrite();
     const target = detectionId;
     isVerdictPending = true;
     try {
       await fetchWithCSRF(`/api/v2/detections/${target}`, { method: 'DELETE' });
       toastActions.success('Detection deleted.');
-      if (mySeq !== requestSeq) return;
-      onClose();
-      onDeleted?.();
+      write.close();
+      write.deleted();
     } catch (err) {
       logger.error('Delete failed', err, { component: 'ReanalyzeModal', detectionId: target });
-      if (mySeq !== requestSeq) return;
+      if (!write.isCurrent()) return;
       errorMessage = err instanceof Error ? err.message : String(err);
     } finally {
-      if (mySeq === requestSeq) {
+      if (write.isCurrent()) {
         isVerdictPending = false;
         confirmingDelete = false;
       }
@@ -294,7 +317,7 @@
         type="button"
         class="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs transition-colors hover:bg-[var(--color-base-300)] disabled:opacity-50"
         onclick={() => applyVerdict('correct')}
-        disabled={isVerdictPending}
+        disabled={isWriting}
         aria-pressed={detection?.verified === 'correct'}
       >
         <CircleCheck class="size-4 text-[var(--text-success)]" />
@@ -304,7 +327,7 @@
         type="button"
         class="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs transition-colors hover:bg-[var(--color-base-300)] disabled:opacity-50"
         onclick={() => applyVerdict('false_positive')}
-        disabled={isVerdictPending}
+        disabled={isWriting}
         aria-pressed={detection?.verified === 'false_positive'}
       >
         <CircleX class="size-4 text-[var(--text-error)]" />
@@ -315,7 +338,7 @@
           type="button"
           class="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-[var(--text-error)] transition-colors hover:bg-[var(--color-error)]/10 disabled:opacity-50"
           onclick={startDeleteConfirmation}
-          disabled={isVerdictPending}
+          disabled={isWriting}
           aria-label="Delete this detection"
         >
           <Trash2 class="size-4" />
@@ -350,7 +373,7 @@
             type="button"
             class="btn btn-sm btn-ghost"
             onclick={() => (confirmingDelete = false)}
-            disabled={isVerdictPending}
+            disabled={isWriting}
           >
             {t('common.buttons.cancel')}
           </button>
@@ -358,7 +381,7 @@
             type="button"
             class="btn btn-sm btn-error"
             onclick={confirmDelete}
-            disabled={isVerdictPending}
+            disabled={isWriting}
           >
             <Trash2 class="h-3.5 w-3.5" />
             {isVerdictPending ? 'Deleting…' : 'Delete permanently'}
@@ -384,7 +407,7 @@
             type="button"
             class="btn btn-sm btn-ghost"
             onclick={cancelCorrection}
-            disabled={isCorrecting}
+            disabled={isWriting}
           >
             {t('common.buttons.cancel')}
           </button>
@@ -392,7 +415,7 @@
             type="button"
             class="btn btn-sm btn-primary"
             onclick={confirmCorrection}
-            disabled={isCorrecting}
+            disabled={isWriting}
           >
             <Sparkles class="h-3.5 w-3.5" />
             {isCorrecting ? 'Applying…' : 'Apply correction'}
@@ -475,9 +498,9 @@
                             <div class="text-[0.6875rem] text-base-content/50">{cell.delta}</div>
                           {/if}
                         {:else}
-                          <span class="text-base-content/30" title="not predicted by this model"
-                            >—</span
-                          >
+                          <span class="text-base-content/30" title="not predicted by this model">
+                            —
+                          </span>
                         {/if}
                       </td>
                     {/each}
@@ -487,7 +510,7 @@
                           type="button"
                           class="btn btn-xs btn-ghost px-2 text-xs"
                           onclick={() => startCorrection(row.pred)}
-                          disabled={isCorrecting}
+                          disabled={isWriting}
                           aria-label={`Select ${row.displayName} as the species for this detection`}
                         >
                           Select

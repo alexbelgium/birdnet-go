@@ -267,6 +267,36 @@ describe('ReanalyzeModal', () => {
     expect(onCorrected).toHaveBeenCalledTimes(1);
   });
 
+  it('blocks a verdict and a delete while a correction is pending', async () => {
+    reanalyzeDetection.mockResolvedValue(twoModelResult);
+    correctDetectionSpecies.mockReturnValue(new Promise(() => {}));
+    renderModal({ onDeleted: vi.fn() });
+    await waitFor(() => expect(screen.getByText('Pied Flycatcher')).toBeInTheDocument());
+    await user.click(
+      screen.getByLabelText('Select Pied Flycatcher as the species for this detection')
+    );
+    await user.click(screen.getByRole('button', { name: /Apply correction/ }));
+
+    expect(screen.getByRole('button', { name: VERDICT_INCORRECT })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Delete this detection' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: VERDICT_INCORRECT }));
+    expect(setDetectionVerification).not.toHaveBeenCalled();
+  });
+
+  it('still shows the reanalysis when a verdict fails while it runs', async () => {
+    let release: (_v: unknown) => void = () => {};
+    reanalyzeDetection.mockReturnValue(new Promise(resolve => (release = resolve)));
+    setDetectionVerification.mockResolvedValue(false);
+    renderModal();
+
+    await user.click(screen.getByRole('button', { name: VERDICT_CORRECT }));
+    await waitFor(() => expect(setDetectionVerification).toHaveBeenCalledOnce());
+    release(twoModelResult);
+
+    await waitFor(() => expect(screen.getByText('Pied Flycatcher')).toBeInTheDocument());
+    expect(screen.queryByText('Running inference…')).not.toBeInTheDocument();
+  });
+
   it('hides write actions for a locked detection but keeps the grid readable', async () => {
     reanalyzeDetection.mockResolvedValue(twoModelResult);
     renderModal({ detection: mkDetection(7, { locked: true }), onDeleted: vi.fn() });
