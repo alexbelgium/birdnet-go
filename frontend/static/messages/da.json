@@ -1309,7 +1309,6 @@
       "captureFailed": "Optagelse af statisk spektrogram mislykkedes. Prøver igen…",
       "sessionExpired": "Den to minutter lange session med statisk spektrogram er afsluttet.",
       "restart": "Genstart session",
-      "fullRange": "Hele inputtets frekvensområde",
       "frequencyAxis": "Frekvens i kilohertz",
       "imageAlt": "Statisk spektrogram for {source}"
     },

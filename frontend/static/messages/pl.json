@@ -1309,7 +1309,6 @@
       "captureFailed": "Nie udało się zarejestrować spektrogramu statycznego. Ponawianie…",
       "sessionExpired": "Dwuminutowa sesja spektrogramu statycznego dobiegła końca.",
       "restart": "Uruchom sesję ponownie",
-      "fullRange": "Pełny zakres częstotliwości wejścia",
       "frequencyAxis": "Częstotliwość w kilohercach",
       "imageAlt": "Spektrogram statyczny dla {source}"
     },

@@ -1038,7 +1038,6 @@ export type TranslationKey =
   | 'spectrogram.static.captureFailed'
   | 'spectrogram.static.sessionExpired'
   | 'spectrogram.static.restart'
-  | 'spectrogram.static.fullRange'
   | 'spectrogram.static.frequencyAxis'
   | 'spectrogram.static.imageAlt' // params: source
   | 'spectrogram.page.title'

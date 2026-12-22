@@ -1309,7 +1309,6 @@
       "captureFailed": "Neizdevās iegūt statisko spektrogrammu. Mēģina vēlreiz…",
       "sessionExpired": "Divu minūšu statiskā spektrogrammas sesija ir beigusies.",
       "restart": "Restartēt sesiju",
-      "fullRange": "Pilns ievades frekvenču diapazons",
       "frequencyAxis": "Frekvence kilohercos",
       "imageAlt": "Statisks spektrogrammas avotam {source}"
     },

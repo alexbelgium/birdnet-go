@@ -1309,7 +1309,6 @@
       "captureFailed": "Aufnahme des statischen Spektrogramms fehlgeschlagen. Neuer Versuch…",
       "sessionExpired": "Die zweiminütige Sitzung für statische Spektrogramme ist beendet.",
       "restart": "Sitzung neu starten",
-      "fullRange": "Vollständiger Frequenzbereich des Eingangs",
       "frequencyAxis": "Frequenz in Kilohertz",
       "imageAlt": "Statisches Spektrogramm für {source}"
     },

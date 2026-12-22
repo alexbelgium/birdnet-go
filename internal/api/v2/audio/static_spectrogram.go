@@ -49,6 +49,10 @@ const (
 // >= 192 kHz, whatever the device currently sends).
 var staticSpectrogramSourceRates = [...]int{48000, 96000}
 
+// staticSpectrogramSessionParam carries the viewer's session ID, as session_id does
+// in the HLS start request.
+const staticSpectrogramSessionParam = "session_id"
+
 const (
 	staticSpectrogramSampleRateHeader = "X-Spectrogram-Sample-Rate"
 	staticSpectrogramGeneratedHeader  = "X-Spectrogram-Generated-At"
@@ -70,7 +74,7 @@ func (c *Handler) RegisterStaticSpectrogramRoutes(g *echo.Group) {
 }
 
 // GetStaticSpectrogram captures native-rate PCM from an existing source and
-// returns a full-Nyquist-range PNG. The request context owns the router route,
+// returns a PNG spanning the full range the source is captured at. The request context owns the router route,
 // so a disconnected client stops capture immediately.
 func (c *Handler) GetStaticSpectrogram(ctx echo.Context) error {
 	sourceID, err := c.validateAndDecodeSourceID(ctx)
@@ -91,7 +95,8 @@ func (c *Handler) GetStaticSpectrogram(ctx echo.Context) error {
 		return c.HandleError(ctx, nil, "Audio source sample rate is not available", http.StatusServiceUnavailable)
 	}
 
-	clientSourceKey := c.extractRemoteAddr(ctx) + "\x00" + sourceID
+	// The session ID keeps viewers behind one reverse proxy apart.
+	clientSourceKey := c.resolveClientID(ctx, ctx.QueryParam(staticSpectrogramSessionParam)) + "\x00" + sourceID
 	release, acquired := acquireStaticSpectrogramCapture(clientSourceKey)
 	if !acquired {
 		return c.HandleError(ctx, nil, "A static spectrogram capture is already active", http.StatusTooManyRequests)
@@ -204,8 +209,9 @@ func (c *staticSpectrogramConsumer) Write(frame audiocore.AudioFrame) error { //
 	c.mu.Lock()
 	remaining := c.target - int64(len(c.pcm))
 	if remaining > 0 {
-		copyLen := min(int64(len(frame.Data)), remaining)
-		c.pcm = append(c.pcm, frame.Data[:copyLen]...)
+		data := firstChannel(frame.Data, frame.Channels)
+		copyLen := min(int64(len(data)), remaining)
+		c.pcm = append(c.pcm, data[:copyLen]...)
 		c.written.Store(int64(len(c.pcm)))
 	}
 	complete := int64(len(c.pcm)) >= c.target
@@ -215,6 +221,20 @@ func (c *staticSpectrogramConsumer) Write(frame audiocore.AudioFrame) error { //
 		c.doneOnce.Do(func() { close(c.done) })
 	}
 	return nil
+}
+
+// firstChannel returns the first channel of interleaved 16-bit PCM. A sound card
+// opened in exclusive mode can deliver stereo, and the router does not downmix.
+func firstChannel(data []byte, channels int) []byte {
+	if channels <= 1 {
+		return data
+	}
+	frameBytes := channels * staticSpectrogramBytesPerSample
+	mono := make([]byte, 0, len(data)/channels)
+	for i := 0; i+frameBytes <= len(data); i += frameBytes {
+		mono = append(mono, data[i:i+staticSpectrogramBytesPerSample]...)
+	}
+	return mono
 }
 
 func (c *staticSpectrogramConsumer) Close() error {

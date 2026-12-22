@@ -1309,7 +1309,6 @@
       "captureFailed": "Zachycení statického spektrogramu se nezdařilo. Opakuji…",
       "sessionExpired": "Dvominutová relace statického spektrogramu skončila.",
       "restart": "Restartovat relaci",
-      "fullRange": "Celý frekvenční rozsah vstupu",
       "frequencyAxis": "Frekvence v kilohertzech",
       "imageAlt": "Statický spektrogram pro {source}"
     },

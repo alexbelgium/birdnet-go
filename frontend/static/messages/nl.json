@@ -1309,7 +1309,6 @@
       "captureFailed": "Opname van statisch spectrogram mislukt. Opnieuw proberen…",
       "sessionExpired": "De sessie voor het statische spectrogram van twee minuten is beëindigd.",
       "restart": "Sessie opnieuw starten",
-      "fullRange": "Volledig frequentiebereik van de invoer",
       "frequencyAxis": "Frequentie in kilohertz",
       "imageAlt": "Statisch spectrogram voor {source}"
     },

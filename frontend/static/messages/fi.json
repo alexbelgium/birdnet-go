@@ -1309,7 +1309,6 @@
       "captureFailed": "Staattisen spektrogrammin tallennus epäonnistui. Yritetään uudelleen…",
       "sessionExpired": "Kahden minuutin staattisen spektrogrammin istunto on päättynyt.",
       "restart": "Käynnistä istunto uudelleen",
-      "fullRange": "Tulon koko taajuusalue",
       "frequencyAxis": "Taajuus kilohertseinä",
       "imageAlt": "Lähteen {source} staattinen spektrogrammi"
     },

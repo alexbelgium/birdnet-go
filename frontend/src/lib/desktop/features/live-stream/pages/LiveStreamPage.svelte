@@ -66,6 +66,9 @@
   let selectedSourceId = $state<string>('');
   let sourceDiscoveryDone = $state(false);
   let staticSpectrogram = $state(false);
+  // Without a source there is nothing to capture: keep the loading or
+  // no-audio-sources state of the live view instead.
+  let showStatic = $derived(staticSpectrogram && selectedSourceId !== '');
   let selectedSourceName = $derived(
     sources.find(source => source.id === selectedSourceId)?.name ?? ''
   );
@@ -878,7 +881,7 @@
       </button>
     </div>
 
-    {#if staticSpectrogram}
+    {#if showStatic}
       <div class="min-h-0 flex-1">
         <StaticSpectrogramView sourceId={selectedSourceId} sourceName={selectedSourceName} />
       </div>
@@ -896,7 +899,7 @@
     {/if}
 
     <!-- Spectrogram canvas (fills remaining space) -->
-    <div class="min-h-0 flex-1" class:hidden={staticSpectrogram}>
+    <div class="min-h-0 flex-1" class:hidden={showStatic}>
       {#if isStreaming || isConnecting}
         <SpectrogramCanvas
           analyser={spectro.analyser}

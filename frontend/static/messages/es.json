@@ -1309,7 +1309,6 @@
       "captureFailed": "Error al capturar el espectrograma estático. Reintentando…",
       "sessionExpired": "La sesión de espectrograma estático de dos minutos ha finalizado.",
       "restart": "Reiniciar sesión",
-      "fullRange": "Rango de frecuencia completo de la entrada",
       "frequencyAxis": "Frecuencia en kilohercios",
       "imageAlt": "Espectrograma estático de {source}"
     },

@@ -1309,7 +1309,6 @@
       "captureFailed": "A statikus spektrogram rögzítése sikertelen. Újrapróbálkozás…",
       "sessionExpired": "A kétperces statikus spektrogram-munkamenet véget ért.",
       "restart": "Munkamenet újraindítása",
-      "fullRange": "A bemenet teljes frekvenciatartománya",
       "frequencyAxis": "Frekvencia kilohertzben",
       "imageAlt": "Statikus spektrogram ehhez: {source}"
     },

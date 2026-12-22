@@ -3,6 +3,7 @@
   import { untrack } from 'svelte';
   import { t } from '$lib/i18n';
   import { getLocalTimeString } from '$lib/utils/date';
+  import { generateSessionId } from '$lib/utils/session';
   import { buildAppUrl } from '$lib/utils/urlHelpers';
 
   interface Props {
@@ -17,6 +18,8 @@
   const RETRY_DELAY_MS = 2000;
   const SAMPLE_RATE_HEADER = 'X-Spectrogram-Sample-Rate';
   const GENERATED_AT_HEADER = 'X-Spectrogram-Generated-At';
+  // Tells viewers behind the same proxy apart; the server allows one capture each.
+  const sessionId = generateSessionId();
 
   let { sourceId, sourceName = '', compact = false }: Props = $props();
   let imageUrl = $state<string | null>(null);
@@ -67,7 +70,7 @@
         const encodedSource = encodeURIComponent(captureSourceId);
         const response = await fetch(
           buildAppUrl(
-            `/api/v2/streams/spectrogram/${encodedSource}?duration=${CAPTURE_DURATION_SECONDS}`
+            `/api/v2/streams/spectrogram/${encodedSource}?duration=${CAPTURE_DURATION_SECONDS}&session_id=${sessionId}`
           ),
           { signal, credentials: 'same-origin' }
         );
@@ -219,9 +222,6 @@
         <AlertCircle class="size-4" />
         {t('spectrogram.static.captureFailed')}
       </span>
-    {/if}
-    {#if !compact}
-      <span class="ml-auto">{t('spectrogram.static.fullRange')}</span>
     {/if}
   </div>
 </div>

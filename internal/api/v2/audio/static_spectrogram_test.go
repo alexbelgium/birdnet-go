@@ -57,6 +57,29 @@ func TestStaticSpectrogramConsumerStopsAtTarget(t *testing.T) {
 	assert.Equal(t, []int16{1, 2}, consumer.samples())
 }
 
+func TestStaticSpectrogramConsumerKeepsOneChannel(t *testing.T) {
+	t.Parallel()
+	consumer := newStaticSpectrogramConsumer(48000, 4)
+	require.NoError(t, consumer.Write(audiocore.AudioFrame{Data: []byte{1, 0, 9, 0, 2, 0, 9, 0}, Channels: 2}))
+	assert.Equal(t, []int16{1, 2}, consumer.samples())
+}
+
+// TestStaticSpectrogramClientKey pins that two viewers behind one proxy, which
+// share a remote address and may share a user agent, do not block each other.
+func TestStaticSpectrogramClientKey(t *testing.T) {
+	e := echo.New()
+	handler := &Handler{Core: apitest.NewCore(t, apitest.WithEcho(e))}
+	key := func(session string) string {
+		req := httptest.NewRequest(http.MethodGet, "/?session_id="+session, http.NoBody)
+		ctx := e.NewContext(req, httptest.NewRecorder())
+		return handler.resolveClientID(ctx, ctx.QueryParam(staticSpectrogramSessionParam))
+	}
+	const first, second = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+	assert.NotEqual(t, key(first), key(second))
+	again := key(first)
+	assert.Equal(t, key(first), again)
+}
+
 func TestRenderStaticSpectrogramProducesFullSizePNG(t *testing.T) {
 	t.Parallel()
 	const sampleRate = 48000
