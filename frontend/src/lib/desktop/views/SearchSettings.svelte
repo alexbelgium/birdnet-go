@@ -229,6 +229,7 @@
 
   let ready = $derived($settingsStore.dataLoaded);
   let loading = $derived($settingsStore.isLoading);
+  let loadError = $derived(ready || loading ? null : $settingsStore.error);
   let saving = $derived($settingsStore.isSaving);
   let hasChanges = $derived(
     hasSettingsChanged($settingsStore.originalData, $settingsStore.formData)
@@ -266,12 +267,14 @@
   let blockedByValidation = $derived(hasChanges && validationProblems.length > 0);
   let canApply = $derived(hasChanges && !saving && !blockedByValidation);
 
+  function loadSettings(): void {
+    settingsActions.loadSettings().catch(() => {
+      // loadSettings records the error on the store, shown below through loadError.
+    });
+  }
+
   onMount(() => {
-    if (!$settingsStore.dataLoaded && !$settingsStore.isLoading) {
-      settingsActions.loadSettings().catch(() => {
-        // loadSettings already records the error on the store and toasts.
-      });
-    }
+    if (!$settingsStore.dataLoaded && !$settingsStore.isLoading) loadSettings();
   });
 
   // ---------------------------------------------------------------------------
@@ -426,7 +429,14 @@
         {/if}
       </div>
 
-      {#if !ready}
+      {#if loadError}
+        <div class="flex flex-col items-center gap-3 py-12 text-center">
+          <p class="text-sm text-[var(--text-error)]" role="alert">
+            Could not load the settings: {loadError}
+          </p>
+          <button type="button" class="btn btn-primary" onclick={loadSettings}>Try again</button>
+        </div>
+      {:else if !ready}
         <div class="flex flex-col items-center gap-3 py-12">
           <LoadingSpinner size="lg" />
           <p class="text-sm opacity-70" style:color="var(--color-base-content)">

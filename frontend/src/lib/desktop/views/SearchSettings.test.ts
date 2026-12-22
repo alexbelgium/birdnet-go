@@ -9,7 +9,14 @@ function load(realtime: { ebird?: unknown; audio?: unknown }) {
     const original = JSON.parse(JSON.stringify(state.originalData));
     const formData = JSON.parse(JSON.stringify(state.originalData));
     formData.realtime = { ...formData.realtime, ...realtime };
-    return { ...state, dataLoaded: true, isLoading: false, originalData: original, formData };
+    return {
+      ...state,
+      dataLoaded: true,
+      isLoading: false,
+      error: null,
+      originalData: original,
+      formData,
+    };
   });
 }
 
@@ -41,6 +48,20 @@ describe('SearchSettings', () => {
     expect(apply()).not.toHaveAttribute('aria-disabled');
     await fireEvent.click(apply());
     expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('shows a failed load and retries it', async () => {
+    settingsStore.update(state => ({ ...state, dataLoaded: false, isLoading: false, error: null }));
+    const loadSettings = vi.spyOn(settingsActions, 'loadSettings').mockImplementation(async () => {
+      settingsStore.update(state => ({ ...state, error: 'server unreachable' }));
+      throw new Error('server unreachable');
+    });
+    renderTyped(SearchSettings);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('server unreachable');
+    expect(screen.queryByText(/Preparing settings/)).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(loadSettings).toHaveBeenCalledTimes(2);
   });
 
   it('does not offer the detected FFmpeg version for editing', async () => {
