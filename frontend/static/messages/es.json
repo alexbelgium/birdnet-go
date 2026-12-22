@@ -6582,7 +6582,8 @@
       "notFound": "No hay detecciones guardadas de esta especie.",
       "membershipLoading": "Cargando listas de especies…",
       "unknownModel": "Desconocido",
-      "loginRequired": "Inicie sesión para usar el espacio de especies."
+      "loginRequired": "Inicie sesión para usar el espacio de especies.",
+      "v2Required": "El espacio de especies requiere la base de datos mejorada (v2)."
     },
     "verification": "{correct} correctas, {falsePositive} falsos positivos",
     "membership": {

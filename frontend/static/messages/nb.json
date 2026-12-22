@@ -6582,7 +6582,8 @@
       "notFound": "Det er ingen lagrede registreringer av denne arten.",
       "membershipLoading": "Laster artslister…",
       "unknownModel": "Ukjent",
-      "loginRequired": "Logg inn for å bruke artsarbeidsområdet."
+      "loginRequired": "Logg inn for å bruke artsarbeidsområdet.",
+      "v2Required": "Artsarbeidsområdet krever den forbedrede (v2) databasen."
     },
     "verification": "{correct} korrekte, {falsePositive} falskt positive",
     "membership": {

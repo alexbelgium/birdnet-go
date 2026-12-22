@@ -6582,7 +6582,8 @@
       "notFound": "Brak zapisanych wykryć tego gatunku.",
       "membershipLoading": "Wczytywanie list gatunków…",
       "unknownModel": "Nieznany",
-      "loginRequired": "Zaloguj się, aby korzystać z obszaru roboczego gatunków."
+      "loginRequired": "Zaloguj się, aby korzystać z obszaru roboczego gatunków.",
+      "v2Required": "Obszar roboczy gatunków wymaga rozszerzonej bazy danych (v2)."
     },
     "verification": "poprawne: {correct}, fałszywie dodatnie: {falsePositive}",
     "membership": {

@@ -6582,7 +6582,8 @@
       "notFound": "No detections of this species are stored.",
       "membershipLoading": "Loading species lists…",
       "unknownModel": "Unknown",
-      "loginRequired": "Sign in to use the species workspace."
+      "loginRequired": "Sign in to use the species workspace.",
+      "v2Required": "The species workspace requires the enhanced (v2) database."
     },
     "verification": "{correct} correct, {falsePositive} false positive",
     "membership": {

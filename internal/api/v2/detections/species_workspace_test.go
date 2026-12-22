@@ -21,11 +21,12 @@ import (
 	"github.com/tphakala/birdnet-go/internal/conf"
 	"github.com/tphakala/birdnet-go/internal/datastore"
 	"github.com/tphakala/birdnet-go/internal/datastore/mocks"
+	"github.com/tphakala/birdnet-go/internal/datastore/v2only"
 	"github.com/tphakala/birdnet-go/internal/errors"
 	"github.com/tphakala/birdnet-go/internal/securefs"
 )
 
-// fakeWorkspaceStore is a datastore mock that also implements the workspace capability.
+// fakeWorkspaceStore is a datastore mock that also implements the workspace methods, as the v2 store does.
 type fakeWorkspaceStore struct {
 	*mocks.MockInterface
 	inventory   []datastore.SpeciesWorkspaceRow
@@ -133,12 +134,21 @@ func TestSpeciesWorkspaceRoutesRequireAuth(t *testing.T) {
 	assert.Equal(t, 9, count)
 }
 
-func TestSpeciesWorkspaceNotImplementedWithoutCapability(t *testing.T) {
+func TestSpeciesWorkspaceStoreIsV2Only(t *testing.T) {
+	t.Parallel()
+	assert.Implements(t, (*speciesWorkspaceStore)(nil), new(v2only.Datastore))
+	_, legacy := any(new(datastore.DataStore)).(speciesWorkspaceStore)
+	assert.False(t, legacy, "the legacy store must not support the workspace")
+}
+
+func TestSpeciesWorkspaceNeedsEnhancedDatabase(t *testing.T) {
 	e, _ := newWorkspaceTest(t, mocks.NewMockInterface(t))
 	for _, target := range []string{"/api/v2/species-workspace/species", "/api/v2/species-workspace/species/stats",
 		"/api/v2/species-workspace/best-recordings?species=A", "/api/v2/species-workspace/recordings?species=A"} {
-		assert.Equal(t, http.StatusNotImplemented, doWorkspace(t, e, http.MethodGet, target, "").Code, target)
+		assert.Equal(t, http.StatusConflict, doWorkspace(t, e, http.MethodGet, target, "").Code, target)
 	}
+	rec := doWorkspace(t, e, http.MethodPost, "/api/v2/species-workspace/species/delete", `{"scientificName":"A"}`)
+	assert.Equal(t, http.StatusConflict, rec.Code)
 }
 
 func TestGetWorkspaceSpecies(t *testing.T) {

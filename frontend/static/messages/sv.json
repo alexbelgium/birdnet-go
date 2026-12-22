@@ -6582,7 +6582,8 @@
       "notFound": "Det finns inga sparade detektioner av den här arten.",
       "membershipLoading": "Läser in artlistor…",
       "unknownModel": "Okänd",
-      "loginRequired": "Logga in för att använda artarbetsytan."
+      "loginRequired": "Logga in för att använda artarbetsytan.",
+      "v2Required": "Artarbetsytan kräver den utökade (v2) databasen."
     },
     "verification": "{correct} korrekta, {falsePositive} falskt positiva",
     "membership": {

@@ -6582,7 +6582,8 @@
       "notFound": "Für diese Art sind keine Erkennungen gespeichert.",
       "membershipLoading": "Artenlisten werden geladen…",
       "unknownModel": "Unbekannt",
-      "loginRequired": "Melden Sie sich an, um den Artenarbeitsbereich zu nutzen."
+      "loginRequired": "Melden Sie sich an, um den Artenarbeitsbereich zu nutzen.",
+      "v2Required": "Der Artenarbeitsbereich erfordert die erweiterte (v2) Datenbank."
     },
     "verification": "{correct} korrekt, {falsePositive} Fehlerkennung",
     "membership": {

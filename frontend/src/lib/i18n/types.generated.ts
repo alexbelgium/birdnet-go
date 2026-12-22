@@ -4836,6 +4836,7 @@ export type TranslationKey =
   | 'speciesWorkspace.states.membershipLoading'
   | 'speciesWorkspace.states.unknownModel'
   | 'speciesWorkspace.states.loginRequired'
+  | 'speciesWorkspace.states.v2Required'
   | 'speciesWorkspace.verification' // params: correct, falsePositive
   | 'speciesWorkspace.membership.confirmed'
   | 'speciesWorkspace.membership.included'

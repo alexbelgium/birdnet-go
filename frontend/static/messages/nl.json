@@ -6582,7 +6582,8 @@
       "notFound": "Er zijn geen detecties van deze soort opgeslagen.",
       "membershipLoading": "Soortenlijsten laden…",
       "unknownModel": "Onbekend",
-      "loginRequired": "Meld u aan om de soortenwerkruimte te gebruiken."
+      "loginRequired": "Meld u aan om de soortenwerkruimte te gebruiken.",
+      "v2Required": "De soortenwerkruimte vereist de uitgebreide (v2) database."
     },
     "verification": "{correct} juist, {falsePositive} fout-positief",
     "membership": {

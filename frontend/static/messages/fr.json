@@ -6582,7 +6582,8 @@
       "notFound": "Aucune détection de cette espèce n’est enregistrée.",
       "membershipLoading": "Chargement des listes d’espèces…",
       "unknownModel": "Inconnu",
-      "loginRequired": "Connectez-vous pour utiliser l’espace espèces."
+      "loginRequired": "Connectez-vous pour utiliser l’espace espèces.",
+      "v2Required": "L’espace espèces nécessite la base de données améliorée (v2)."
     },
     "verification": "{correct} correctes, {falsePositive} faux positifs",
     "membership": {

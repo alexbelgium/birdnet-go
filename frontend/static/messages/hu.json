@@ -6582,7 +6582,8 @@
       "notFound": "Ehhez a fajhoz nincs tárolt észlelés.",
       "membershipLoading": "Fajlisták betöltése…",
       "unknownModel": "Ismeretlen",
-      "loginRequired": "A faj munkaterület használatához jelentkezzen be."
+      "loginRequired": "A faj munkaterület használatához jelentkezzen be.",
+      "v2Required": "A faj munkaterülethez a bővített (v2) adatbázis szükséges."
     },
     "verification": "helyes: {correct}, téves pozitív: {falsePositive}",
     "membership": {

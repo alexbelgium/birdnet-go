@@ -27,6 +27,7 @@
   import { formatCount, formatDateTime, formatPercent } from '../format';
   import { createRequestSlot, isAbortError } from '../requestSlot';
   import type { MembershipKind, WorkspaceSort, WorkspaceSpecies } from '../types';
+  import { isUnsupportedDatabase } from '../unsupported';
   import { createWorkspaceData } from '../workspaceData.svelte';
   import RecordingRow from './RecordingRow.svelte';
   import { detailParams, parseDetailQuery, type RecordingHandlers } from './detailQuery';
@@ -35,10 +36,12 @@
     scientificName: string;
     query: string;
     onBack: () => void;
+    /** Called when the install still uses the legacy database. */
+    onUnsupported?: () => void;
     onQueryChange: (_params: Record<string, string | undefined>, _replace?: boolean) => void;
   }
 
-  let { scientificName, query, onBack, onQueryChange }: Props = $props();
+  let { scientificName, query, onBack, onUnsupported, onQueryChange }: Props = $props();
 
   const PER_PAGE = 25;
   const KINDS: MembershipKind[] = ['excluded', 'included', 'confirmed'];
@@ -101,7 +104,9 @@
         infoStatus = info ? 'ready' : 'missing';
       })
       .catch(error => {
-        if (!isAbortError(error)) infoStatus = 'error';
+        if (isAbortError(error)) return;
+        infoStatus = 'error';
+        if (isUnsupportedDatabase(error)) onUnsupported?.();
       });
   });
 
@@ -240,14 +245,14 @@
 
     {#if infoStatus === 'error'}
       <div role="alert" class="alert alert-error alert-soft flex items-center justify-between py-2">
-        <span
-          >{t('speciesWorkspace.states.loadFailed', {
+        <span>
+          {t('speciesWorkspace.states.loadFailed', {
             what: t('speciesWorkspace.groups.inventory'),
-          })}</span
-        >
-        <button type="button" class="btn btn-sm" onclick={() => refreshToken++}
-          >{t('speciesWorkspace.states.retry')}</button
-        >
+          })}
+        </span>
+        <button type="button" class="btn btn-sm" onclick={() => refreshToken++}>
+          {t('speciesWorkspace.states.retry')}
+        </button>
       </div>
     {:else if infoStatus === 'missing'}
       <p role="status">{t('speciesWorkspace.states.notFound')}</p>
@@ -263,11 +268,11 @@
           })}
         </span>
         <span aria-hidden="true">·</span>
-        <span
-          >{t('speciesWorkspace.detail.lastDetected', {
+        <span>
+          {t('speciesWorkspace.detail.lastDetected', {
             date: formatDateTime(info.lastSeen),
-          })}</span
-        >
+          })}
+        </span>
       {:else if infoStatus === 'loading'}
         <span class="h-4 w-64 animate-pulse rounded bg-[var(--color-base-300)]"></span>
       {/if}
@@ -298,9 +303,9 @@
         <p class="mb-1 flex items-center gap-2 text-sm">
           <span class="font-medium">{t('speciesWorkspace.detail.bestRecording')}</span>
           {#if best.locked}
-            <span class="badge badge-sm gap-1"
-              ><Lock class="size-3" />{t('speciesWorkspace.best.locked')}</span
-            >
+            <span class="badge badge-sm gap-1">
+              <Lock class="size-3" />{t('speciesWorkspace.best.locked')}
+            </span>
           {/if}
           <span>{formatPercent(best.confidence)}</span>
           {#if bestDetection}
@@ -333,9 +338,9 @@
       {:else if data.bestFailed.has(scientificName)}
         <p role="alert" class="text-sm">
           {t('speciesWorkspace.states.loadFailed', { what: t('speciesWorkspace.groups.best') })}
-          <button type="button" class="btn btn-xs" onclick={() => data.retry('best')}
-            >{t('speciesWorkspace.states.retry')}</button
-          >
+          <button type="button" class="btn btn-xs" onclick={() => data.retry('best')}>
+            {t('speciesWorkspace.states.retry')}
+          </button>
         </p>
       {:else}
         <div class="h-32 animate-pulse rounded bg-[var(--color-base-200)]" aria-busy="true"></div>
@@ -404,41 +409,49 @@
         role="toolbar"
         aria-label={t('speciesWorkspace.table.bulkActions')}
       >
-        <span class="text-sm" aria-live="polite"
-          >{t('speciesWorkspace.table.selected', { count: selected.size })}</span
-        >
+        <span class="text-sm" aria-live="polite">
+          {t('speciesWorkspace.table.selected', { count: selected.size })}
+        </span>
         <button
           type="button"
           class="btn btn-xs"
           disabled={selected.size === 0 || view.locked}
-          onclick={() => runBulk('correct')}>{t('speciesWorkspace.table.markCorrect')}</button
+          onclick={() => runBulk('correct')}
         >
+          {t('speciesWorkspace.table.markCorrect')}
+        </button>
         <button
           type="button"
           class="btn btn-xs"
           disabled={selected.size === 0 || view.locked}
           onclick={() => runBulk('false_positive')}
-          >{t('speciesWorkspace.table.markFalsePositive')}</button
         >
+          {t('speciesWorkspace.table.markFalsePositive')}
+        </button>
         <button
           type="button"
           class="btn btn-xs"
           disabled={selected.size === 0}
-          onclick={() => runBulk('lock')}>{t('speciesWorkspace.table.lock')}</button
+          onclick={() => runBulk('lock')}
         >
+          {t('speciesWorkspace.table.lock')}
+        </button>
         <button
           type="button"
           class="btn btn-xs"
           disabled={selected.size === 0}
-          onclick={() => runBulk('unlock')}>{t('speciesWorkspace.table.unlock')}</button
+          onclick={() => runBulk('unlock')}
         >
+          {t('speciesWorkspace.table.unlock')}
+        </button>
         <button
           type="button"
           class="btn btn-xs btn-error"
           disabled={selected.size === 0 || view.locked}
           onclick={() => (bulkDeleteOpen = true)}
-          >{t('speciesWorkspace.table.deleteSelected')}</button
         >
+          {t('speciesWorkspace.table.deleteSelected')}
+        </button>
         {#if view.locked}
           <span class="text-xs opacity-70">{t('speciesWorkspace.table.bulkLockedHint')}</span>
         {/if}
@@ -447,14 +460,14 @@
 
     {#if listStatus === 'error'}
       <div role="alert" class="alert alert-error alert-soft flex items-center justify-between py-2">
-        <span
-          >{t('speciesWorkspace.states.loadFailed', {
+        <span>
+          {t('speciesWorkspace.states.loadFailed', {
             what: t('speciesWorkspace.groups.recordings'),
-          })}</span
-        >
-        <button type="button" class="btn btn-sm" onclick={() => refreshToken++}
-          >{t('speciesWorkspace.states.retry')}</button
-        >
+          })}
+        </span>
+        <button type="button" class="btn btn-sm" onclick={() => refreshToken++}>
+          {t('speciesWorkspace.states.retry')}
+        </button>
       </div>
     {:else if page && page.data.length === 0 && listStatus === 'ready'}
       <p>
@@ -480,9 +493,9 @@
               <th aria-sort={ariaSort('date')}>
                 <button type="button" class="font-semibold" onclick={() => setSort('date')}>
                   {t('speciesWorkspace.table.dateTime')}
-                  {#if view.sort.startsWith('date')}<span aria-hidden="true"
-                      >{view.sort.endsWith('asc') ? '↑' : '↓'}</span
-                    >{/if}
+                  {#if view.sort.startsWith('date')}<span aria-hidden="true">
+                      {view.sort.endsWith('asc') ? '↑' : '↓'}
+                    </span>{/if}
                 </button>
               </th>
               <th>{t('speciesWorkspace.table.weather')}</th>
@@ -490,9 +503,9 @@
               <th aria-sort={ariaSort('confidence')}>
                 <button type="button" class="font-semibold" onclick={() => setSort('confidence')}>
                   {t('speciesWorkspace.table.confidence')}
-                  {#if view.sort.startsWith('confidence')}<span aria-hidden="true"
-                      >{view.sort.endsWith('asc') ? '↑' : '↓'}</span
-                    >{/if}
+                  {#if view.sort.startsWith('confidence')}<span aria-hidden="true">
+                      {view.sort.endsWith('asc') ? '↑' : '↓'}
+                    </span>{/if}
                 </button>
               </th>
               <th>{t('speciesWorkspace.table.model')}</th>
@@ -523,8 +536,9 @@
             value={view.sort}
             onchange={e => update({ sort: e.currentTarget.value as WorkspaceSort, page: 1 })}
           >
-            <option value="confidence_desc">{t('speciesWorkspace.table.sortConfidenceDesc')}</option
-            >
+            <option value="confidence_desc">
+              {t('speciesWorkspace.table.sortConfidenceDesc')}
+            </option>
             <option value="confidence_asc">{t('speciesWorkspace.table.sortConfidenceAsc')}</option>
             <option value="date_desc">{t('speciesWorkspace.table.sortDateDesc')}</option>
             <option value="date_asc">{t('speciesWorkspace.table.sortDateAsc')}</option>

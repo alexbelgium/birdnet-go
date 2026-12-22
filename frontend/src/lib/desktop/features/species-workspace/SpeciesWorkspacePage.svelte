@@ -7,7 +7,9 @@
   import { onMount } from 'svelte';
   import { t } from '$lib/i18n';
   import { appState } from '$lib/stores/appState.svelte';
-  import { navigation } from '$lib/stores/navigation.svelte';
+  import { handleAppLinkClick, navigation } from '$lib/stores/navigation.svelte';
+  import { SYSTEM_ROUTES } from '$lib/utils/settingsRoutes';
+  import { buildAppUrl } from '$lib/utils/urlHelpers';
   import WorkspaceOverview from './overview/WorkspaceOverview.svelte';
   import SpeciesDetail from './detail/SpeciesDetail.svelte';
 
@@ -15,6 +17,8 @@
 
   let search = $state(typeof window === 'undefined' ? '' : window.location.search);
   const selectedSpecies = $derived(new URLSearchParams(search).get('species')?.trim() ?? '');
+  // The workspace only exists on the enhanced database.
+  let unsupported = $state(false);
   const accessAllowed = $derived(!appState.security.enabled || appState.security.accessAllowed);
 
   function readUrl() {
@@ -53,16 +57,34 @@
         <p role="alert">{t('speciesWorkspace.states.loginRequired')}</p>
       </div>
     </div>
+  {:else if unsupported}
+    <div class="card bg-[var(--color-base-100)] shadow-xs">
+      <div class="card-body card-padding">
+        <h1 class="card-title text-2xl">{t('speciesWorkspace.title')}</h1>
+        <p role="alert">{t('speciesWorkspace.states.v2Required')}</p>
+        <a
+          href={buildAppUrl(SYSTEM_ROUTES.database)}
+          class="font-medium underline"
+          onclick={handleAppLinkClick}
+        >
+          {t('dashboard.legacyDatabase.action')}
+        </a>
+      </div>
+    </div>
   {:else if selectedSpecies}
     {#key selectedSpecies}
       <SpeciesDetail
         scientificName={selectedSpecies}
         query={search}
         onBack={() => go({})}
+        onUnsupported={() => (unsupported = true)}
         onQueryChange={(params, replace) => go({ species: selectedSpecies, ...params }, replace)}
       />
     {/key}
   {:else}
-    <WorkspaceOverview onOpenSpecies={name => go({ species: name })} />
+    <WorkspaceOverview
+      onOpenSpecies={name => go({ species: name })}
+      onUnsupported={() => (unsupported = true)}
+    />
   {/if}
 </div>

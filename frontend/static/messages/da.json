@@ -6582,7 +6582,8 @@
       "notFound": "Der er ingen gemte registreringer af denne art.",
       "membershipLoading": "Indlæser artslister…",
       "unknownModel": "Ukendt",
-      "loginRequired": "Log ind for at bruge artsarbejdsområdet."
+      "loginRequired": "Log ind for at bruge artsarbejdsområdet.",
+      "v2Required": "Artsarbejdsområdet kræver den udvidede (v2) database."
     },
     "verification": "{correct} korrekte, {falsePositive} falsk positive",
     "membership": {

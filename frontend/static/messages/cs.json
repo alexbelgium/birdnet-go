@@ -6582,7 +6582,8 @@
       "notFound": "Pro tento druh nejsou uloženy žádné detekce.",
       "membershipLoading": "Načítání seznamů druhů…",
       "unknownModel": "Neznámý",
-      "loginRequired": "Pro použití pracovního prostoru druhů se přihlaste."
+      "loginRequired": "Pro použití pracovního prostoru druhů se přihlaste.",
+      "v2Required": "Pracovní prostor druhů vyžaduje rozšířenou databázi (v2)."
     },
     "verification": "správně: {correct}, falešně pozitivní: {falsePositive}",
     "membership": {

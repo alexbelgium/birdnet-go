@@ -6582,7 +6582,8 @@
       "notFound": "Non ci sono rilevamenti salvati di questa specie.",
       "membershipLoading": "Caricamento elenchi di specie…",
       "unknownModel": "Sconosciuto",
-      "loginRequired": "Accedi per usare l’area specie."
+      "loginRequired": "Accedi per usare l’area specie.",
+      "v2Required": "L’area specie richiede il database avanzato (v2)."
     },
     "verification": "{correct} corretti, {falsePositive} falsi positivi",
     "membership": {

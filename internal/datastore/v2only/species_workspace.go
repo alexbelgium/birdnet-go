@@ -1,5 +1,5 @@
 // species_workspace.go: v2 implementation of the species workspace capability
-// (see internal/datastore/species_workspace.go for the contract).
+// (its types are in internal/datastore/species_workspace.go).
 package v2only
 
 import (

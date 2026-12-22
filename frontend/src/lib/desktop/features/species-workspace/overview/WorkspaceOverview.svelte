@@ -30,13 +30,15 @@
 
   interface Props {
     onOpenSpecies: (_scientificName: string) => void;
+    /** Called when the install still uses the legacy database. */
+    onUnsupported?: () => void;
   }
 
-  let { onOpenSpecies }: Props = $props();
+  let { onOpenSpecies, onUnsupported }: Props = $props();
 
   const BEST_DEBOUNCE_MS = 150;
 
-  const data = createWorkspaceData();
+  const data = createWorkspaceData(undefined, () => onUnsupported?.());
   const layoutStore = createLayoutStore();
 
   let query = $state('');
@@ -198,9 +200,9 @@
       aria-label={t('speciesWorkspace.edit.edit')}
       onclick={() => (editing = true)}
     >
-      <Pencil class="size-4" /><span class="hidden sm:inline"
-        >{t('speciesWorkspace.edit.edit')}</span
-      >
+      <Pencil class="size-4" /><span class="hidden sm:inline">
+        {t('speciesWorkspace.edit.edit')}
+      </span>
     </button>
   {/if}
 {/snippet}
@@ -283,11 +285,11 @@
 
     {#each groupErrors as group (group)}
       <div role="alert" class="alert alert-error alert-soft flex items-center justify-between py-2">
-        <span
-          >{t('speciesWorkspace.states.loadFailed', {
+        <span>
+          {t('speciesWorkspace.states.loadFailed', {
             what: t(`speciesWorkspace.groups.${group}`),
-          })}</span
-        >
+          })}
+        </span>
         <button type="button" class="btn btn-sm" onclick={() => data.retry(group)}>
           {t('speciesWorkspace.states.retry')}
         </button>
@@ -324,8 +326,9 @@
                     >
                       {t(column.labelKey)}
                       {#if layout.sort.column === column.id}
-                        <span aria-hidden="true">{layout.sort.direction === 'asc' ? '↑' : '↓'}</span
-                        >
+                        <span aria-hidden="true">
+                          {layout.sort.direction === 'asc' ? '↑' : '↓'}
+                        </span>
                       {/if}
                     </button>
                   {:else}

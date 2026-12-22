@@ -1,14 +1,12 @@
 // species_workspace_routes.go: routes and datastore capability for the analytics
 // species workspace (/ui/analytics/species-workspace).
 //
-// Every endpoint is protected. The datastore methods are an optional capability
-// discovered by type assertion so the datastore Interface and its mocks are
-// unchanged; a store without them answers 501.
+// Every endpoint is protected. The workspace needs the enhanced (v2) database: only
+// v2only.Datastore has these methods, and any other store answers 409.
 package detections
 
 import (
 	"context"
-	"net/http"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -19,8 +17,13 @@ import (
 // speciesWorkspaceTimeout bounds each workspace request's datastore work.
 const speciesWorkspaceTimeout = 30 * time.Second
 
-// speciesWorkspaceStore is the datastore capability behind the workspace. Both
-// datastore.DataStore (legacy) and v2only.Datastore implement it.
+const (
+	speciesWorkspaceV2RequiredMessage = "The species workspace requires the enhanced (v2) database"
+	speciesWorkspaceV2RequiredLog     = "species workspace request refused: the enhanced database is not in use"
+)
+
+// speciesWorkspaceStore is the datastore behind the workspace, implemented by
+// v2only.Datastore only.
 type speciesWorkspaceStore interface {
 	SpeciesWorkspaceInventory(ctx context.Context, scientificName string) ([]datastore.SpeciesWorkspaceRow, error)
 	SpeciesWorkspaceStats(ctx context.Context, scientificName string) ([]datastore.SpeciesWorkspaceStats, error)
@@ -46,11 +49,11 @@ func (c *Handler) RegisterSpeciesWorkspaceRoutes(g *echo.Group) {
 	ws.PUT("/layout", c.PutWorkspaceLayout)
 }
 
-// workspaceStore returns the capability or writes a 501 response.
+// workspaceStore returns the v2 store or writes a 409 response.
 func (c *Handler) workspaceStore(ctx echo.Context) (speciesWorkspaceStore, error) {
 	store, ok := c.DS.(speciesWorkspaceStore)
 	if !ok {
-		return nil, c.HandleError(ctx, nil, "Species workspace is not supported by the active datastore", http.StatusNotImplemented)
+		return nil, c.respondEnhancedDatabaseRequired(ctx, speciesWorkspaceV2RequiredMessage, speciesWorkspaceV2RequiredLog)
 	}
 	return store, nil
 }

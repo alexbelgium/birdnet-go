@@ -12,6 +12,7 @@ import { getLogger } from '$lib/utils/logger';
 import * as api from './api';
 import type { DataGroup } from './columns';
 import { createRequestSlot, isAbortError, type RequestSlot } from './requestSlot';
+import { isUnsupportedDatabase } from './unsupported';
 import type {
   BestRecording,
   MembershipKind,
@@ -38,7 +39,7 @@ export type WorkspaceApi = Pick<
   | 'putMembership'
 >;
 
-export function createWorkspaceData(deps: WorkspaceApi = api) {
+export function createWorkspaceData(deps: WorkspaceApi = api, onUnsupported?: () => void) {
   let species = $state<WorkspaceSpecies[]>([]);
   const status = $state<Record<DataGroup, GroupStatus>>({
     inventory: 'idle',
@@ -104,6 +105,10 @@ export function createWorkspaceData(deps: WorkspaceApi = api) {
       // A superseded request leaves the status to the request that replaced it.
       if (isAbortError(error)) return;
       status[group] = 'error';
+      if (group === 'inventory' && isUnsupportedDatabase(error)) {
+        onUnsupported?.();
+        return;
+      }
       logger.error('Species workspace request failed', error, { group });
     }
   }

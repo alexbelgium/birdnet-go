@@ -6582,7 +6582,8 @@
       "notFound": "Šai sugai nav saglabātu noteikšanu.",
       "membershipLoading": "Ielādē sugu sarakstus…",
       "unknownModel": "Nezināms",
-      "loginRequired": "Piesakieties, lai izmantotu sugu darba vietu."
+      "loginRequired": "Piesakieties, lai izmantotu sugu darba vietu.",
+      "v2Required": "Sugu darba vietai nepieciešama uzlabotā (v2) datubāze."
     },
     "verification": "pareizas: {correct}, kļūdaini pozitīvas: {falsePositive}",
     "membership": {

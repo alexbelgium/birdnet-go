@@ -6582,7 +6582,8 @@
       "notFound": "Tästä lajista ei ole tallennettuja havaintoja.",
       "membershipLoading": "Ladataan lajilistoja…",
       "unknownModel": "Tuntematon",
-      "loginRequired": "Kirjaudu sisään käyttääksesi lajityötilaa."
+      "loginRequired": "Kirjaudu sisään käyttääksesi lajityötilaa.",
+      "v2Required": "Lajityötila vaatii laajennetun (v2) tietokannan."
     },
     "verification": "oikein: {correct}, väärä positiivinen: {falsePositive}",
     "membership": {
