@@ -2899,22 +2899,22 @@
         generated types on every upstream sync. Keeping it self-contained trades
         translation for a clean merge.
       -->
-      <div class="mt-6">
-        <Checkbox
-          checked={firstDailyConsensus.enabled}
+      <div class="mt-6 divide-y divide-[var(--border-100)]">
+        <ToggleField
+          className="pb-4"
+          value={firstDailyConsensus.enabled}
           label="Require two models for a bird species' first detection of the day"
           disabled={store.isLoading || store.isSaving}
-          helpText="Reduces false new-species entries at the cost of occasionally delaying a genuine first sighting. Only applies to species that at least two active models analyzing an audio source can identify, except while dynamic thresholding has lowered that species' threshold. Non-bird species, non-animal sounds, species only one model knows, and setups running a single bird model are not affected."
-          onchange={enabled => updateFirstDailyConsensusEnabled(enabled)}
+          description="Reduces false new-species entries at the cost of occasionally delaying a genuine first sighting. Only applies to species that at least two active models analyzing an audio source can identify, except while dynamic thresholding has lowered that species' threshold. Non-bird species, non-animal sounds, species only one model knows, and setups running a single bird model are not affected."
+          onUpdate={updateFirstDailyConsensusEnabled}
         />
-      </div>
-      <div class="mt-6">
-        <Checkbox
-          checked={firstDailyConsensus.batEnabled}
+        <ToggleField
+          className="pt-4"
+          value={firstDailyConsensus.batEnabled}
           label="Require two models for a bat species' first detection of the day"
           disabled={store.isLoading || store.isSaving}
-          helpText="Reduces false new-species entries at the cost of occasionally delaying a genuine first bat detection. Only applies to bat species that at least two active bat models analyzing an audio source can identify, except while dynamic thresholding has lowered that species' threshold. Species only one bat model knows and setups running a single bat model are not affected."
-          onchange={enabled => updateFirstDailyConsensusBatEnabled(enabled)}
+          description="Reduces false new-species entries at the cost of occasionally delaying a genuine first bat detection. Only applies to bat species that at least two active bat models analyzing an audio source can identify, except while dynamic thresholding has lowered that species' threshold. Species only one bat model knows and setups running a single bat model are not affected."
+          onUpdate={updateFirstDailyConsensusBatEnabled}
         />
       </div>
       {#if firstDailyConsensus.enabled || firstDailyConsensus.batEnabled}

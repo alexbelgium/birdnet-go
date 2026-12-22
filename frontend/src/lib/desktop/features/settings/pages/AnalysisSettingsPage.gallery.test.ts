@@ -1157,7 +1157,7 @@ describe('AnalysisSettingsPage first-daily consensus', () => {
       });
       await renderFiltersTab();
       await fireEvent.click(
-        screen.getByRole('checkbox', {
+        screen.getByRole('switch', {
           name: `Require two models for a ${family} species' first detection of the day`,
         })
       );
