@@ -2,6 +2,7 @@
 package notification
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"testing"
@@ -34,6 +36,8 @@ type telegramAPIHandler struct {
 	requests     []telegramRequest
 	statusCode   int
 	responseBody string
+	// answer, when set, overrides statusCode and responseBody per request.
+	answer func(method string, values map[string]string) (status int, body string)
 }
 
 func newTelegramAPIHandler(t *testing.T) *telegramAPIHandler {
@@ -62,8 +66,12 @@ func (h *telegramAPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.requests = append(h.requests, telegramRequest{path: r.URL.Path, values: vals})
-	w.WriteHeader(h.statusCode)
-	_, _ = w.Write([]byte(h.responseBody))
+	status, response := h.statusCode, h.responseBody
+	if h.answer != nil {
+		status, response = h.answer(path.Base(r.URL.Path), vals)
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(response))
 }
 
 // newShoutrrrProviderWithTelegramServer creates a ShoutrrrProvider with its
@@ -72,6 +80,32 @@ func newShoutrrrProviderWithTelegramServer(serverURL, shoutrrrURL string) *Shout
 	p := NewShoutrrrProvider("test", true, []string{shoutrrrURL}, nil, 5*time.Second)
 	p.telegramAPIBase = serverURL
 	return p
+}
+
+func TestTelegramPhotoUsesProviderTimeout(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+
+	p := NewShoutrrrProvider("test", true, []string{"telegram://token@telegram?chats=-100"}, nil, 50*time.Millisecond)
+	p.telegramAPIBase = server.URL
+	n := NewNotification(TypeDetection, PriorityHigh, "Title", "Body")
+	n.Metadata = map[string]any{"bg_image_url": "https://example.com/bird.jpg"}
+
+	// The dispatcher's deadline is longer than the provider's timeout.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	err := p.Send(ctx, n)
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.NoError(t, ctx.Err(), "the provider timeout must end the request, not the caller's deadline")
 }
 
 func TestParseTelegramShoutrrrURLs(t *testing.T) {
@@ -399,7 +433,7 @@ func TestShoutrrrProvider_SendPhoto_WithTelegramURL(t *testing.T) {
 		},
 	}
 
-	err := p.sendTelegramPhotos(t.Context(), n, extractPublicImageURL(n))
+	err := p.Send(t.Context(), n)
 	require.NoError(t, err)
 	require.Len(t, handler.requests, 1)
 
@@ -453,44 +487,131 @@ func TestShoutrrrProvider_SendPhoto_LargeSuccessResponse(t *testing.T) {
 		Metadata: map[string]any{"bg_image_url": "https://static.avicommons.org/norcar-12345-320.jpg"},
 	}
 
-	err := p.sendTelegramPhotos(t.Context(), n, extractPublicImageURL(n))
+	err := p.Send(t.Context(), n)
 	require.NoError(t, err, "a delivered photo with a >1 KB success body must not be reported as an error")
 	require.Len(t, handler.requests, 1)
 }
 
-// TestShoutrrrProvider_PhotoFailure_NoTelegramTextFallback verifies that when the
-// Telegram photo send fails, Send returns the photo error and does NOT fall back
-// to the full Shoutrrr router (which includes the telegram:// URL). Re-sending as
-// text there would duplicate the message on Telegram — the exact reported bug.
-func TestShoutrrrProvider_PhotoFailure_NoTelegramTextFallback(t *testing.T) {
-	t.Parallel()
-	handler := newTelegramAPIHandler(t)
-	handler.statusCode = http.StatusBadRequest // sendPhoto rejected (non-retryable)
-	handler.responseBody = `{"ok":false,"description":"Bad Request: wrong file identifier"}`
-	srv := httptest.NewServer(handler)
-	t.Cleanup(srv.Close)
+const (
+	telegramOK        = `{"ok":true,"result":{"message_id":1}}`
+	telegramBadImage  = `{"ok":false,"description":"Bad Request: wrong file identifier"}`
+	telegramThrottled = `{"ok":false,"description":"Too Many Requests"}`
+)
 
-	shoutrrrURL := testTelegramShoutrrrURL
-	p := newShoutrrrProviderWithTelegramServer(srv.URL, shoutrrrURL)
-	// s.sender is deliberately left nil (ValidateConfig not called): if Send wrongly
-	// fell back to the Shoutrrr router, it would surface a "sender not initialized"
-	// error instead of the photo error — a clear signal the fallback was taken.
-
-	n := &Notification{
+// photoNotification is a detection that takes the Telegram photo path.
+func photoNotification() *Notification {
+	return &Notification{
+		ID:       "notification-1",
 		Title:    "Spotted Flycatcher",
 		Message:  "Detected with 81% confidence",
 		Type:     TypeDetection,
 		Metadata: map[string]any{"bg_image_url": "https://static.avicommons.org/spofly-12345-320.jpg"},
 	}
+}
+
+// calls lists the requests the mock received as "method chat".
+func (h *telegramAPIHandler) calls() []string {
+	calls := make([]string, 0, len(h.requests))
+	for _, r := range h.requests {
+		calls = append(calls, path.Base(r.path)+" "+r.values["chat_id"])
+	}
+	return calls
+}
+
+// newTelegramPhotoTest returns a provider for the URL and the mock it talks to.
+func newTelegramPhotoTest(t *testing.T, shoutrrrURL string) (*ShoutrrrProvider, *telegramAPIHandler) {
+	t.Helper()
+	handler := newTelegramAPIHandler(t)
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	return newShoutrrrProviderWithTelegramServer(srv.URL, shoutrrrURL), handler
+}
+
+// TestShoutrrrProvider_PhotoRefused_SendsText verifies that a chat Telegram refuses
+// the photo for gets the text, and only that chat: re-sending to the others would
+// duplicate their message.
+func TestShoutrrrProvider_PhotoRefused_SendsText(t *testing.T) {
+	t.Parallel()
+	p, handler := newTelegramPhotoTest(t, "telegram://tok@telegram?chats=-1,-2:7&notification=no")
+	handler.answer = func(method string, values map[string]string) (status int, body string) {
+		if method == "sendPhoto" && values["chat_id"] == "-2" {
+			return http.StatusBadRequest, telegramBadImage
+		}
+		return http.StatusOK, telegramOK
+	}
+
+	require.NoError(t, p.Send(t.Context(), photoNotification()))
+	assert.Equal(t, []string{"sendPhoto -1", "sendPhoto -2", "sendMessage -2"}, handler.calls())
+	text := handler.requests[2].values
+	assert.Contains(t, text["text"], "Spotted Flycatcher")
+	assert.Equal(t, "HTML", text["parse_mode"])
+	assert.Equal(t, "7", text["message_thread_id"])
+	assert.Equal(t, "true", text["disable_notification"])
+}
+
+// TestShoutrrrProvider_PhotoRefused_TextRefusedToo covers a chat that accepts
+// nothing: the error is final and carries Telegram's reason.
+func TestShoutrrrProvider_PhotoRefused_TextRefusedToo(t *testing.T) {
+	t.Parallel()
+	p, handler := newTelegramPhotoTest(t, testTelegramShoutrrrURL)
+	handler.statusCode = http.StatusBadRequest
+	handler.responseBody = `{"ok":false,"description":"Bad Request: chat not found"}`
+
+	err := p.Send(t.Context(), photoNotification())
+	require.ErrorContains(t, err, "chat not found")
+	assert.False(t, isRetryableSendError(err))
+	assert.Len(t, handler.requests, 2)
+}
+
+// TestShoutrrrProvider_PhotoRetry_OnlyFailedChats verifies that a retry repeats
+// neither the chats that got the message nor the ones that failed for good.
+func TestShoutrrrProvider_PhotoRetry_OnlyFailedChats(t *testing.T) {
+	t.Parallel()
+	p, handler := newTelegramPhotoTest(t, "telegram://tok@telegram?chats=-1,-2,-3")
+	throttled := true
+	handler.answer = func(_ string, values map[string]string) (status int, body string) {
+		switch {
+		case values["chat_id"] == "-1":
+			return http.StatusForbidden, `{"ok":false,"description":"Forbidden: bot was kicked"}`
+		case values["chat_id"] == "-3" && throttled:
+			return http.StatusTooManyRequests, telegramThrottled
+		default:
+			return http.StatusOK, telegramOK
+		}
+	}
+	n := photoNotification()
 
 	err := p.Send(t.Context(), n)
-	require.Error(t, err)
-	assert.NotContains(t, err.Error(), "not initialized",
-		"Send must not fall back to the telegram-inclusive Shoutrrr router on photo failure")
-	assert.Contains(t, err.Error(), "wrong file identifier",
-		"error should surface Telegram's description to aid troubleshooting")
-	require.Len(t, handler.requests, 1, "only the sendPhoto attempt should reach Telegram; no text fallback")
-	assert.Contains(t, handler.requests[0].path, "/sendPhoto")
+	assert.True(t, isRetryableSendError(err), "the throttled chat must be retried despite the final failure of another")
+	assert.Equal(t, []string{"sendPhoto -1", "sendMessage -1", "sendPhoto -2", "sendPhoto -3"}, handler.calls())
+
+	handler.requests, throttled = nil, false
+	err = p.Send(t.Context(), n)
+	assert.Equal(t, []string{"sendPhoto -3"}, handler.calls())
+	require.ErrorContains(t, err, "bot was kicked", "the final failure must still be reported")
+	assert.False(t, isRetryableSendError(err))
+	assert.Empty(t, p.photoRetries.pending, "a finished notification must not be remembered")
+}
+
+func TestTelegramRetryState_DropsAbandonedNotifications(t *testing.T) {
+	t.Parallel()
+	state := telegramRetryState{pending: map[string]telegramRetryEntry{
+		"abandoned": {at: time.Now().Add(-2 * telegramRetryRetention)},
+	}}
+	state.keep("current", map[int]error{0: nil})
+	assert.Len(t, state.pending, 1)
+	assert.Contains(t, state.pending, "current")
+}
+
+func TestParseTelegramShoutrrrURLs_Options(t *testing.T) {
+	t.Parallel()
+	chats := parseTelegramShoutrrrURLs([]string{
+		"telegram://tok@telegram?channels=-100:42,@birds:nest&notification=No&apiurl=http://bot.lan/",
+	})
+	assert.Equal(t, []parsedTelegramChat{
+		{token: "tok", chatID: "-100", threadID: "42", silent: true, apiBase: "http://bot.lan"},
+		{token: "tok", chatID: "@birds:nest", silent: true, apiBase: "http://bot.lan"},
+	}, chats)
 }
 
 func TestShoutrrrProvider_NewShoutrrrProvider_ParsesTelegramURLs(t *testing.T) {
