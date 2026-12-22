@@ -73,15 +73,17 @@
     type ThresholdRow,
     type ThresholdSectionValues,
   } from './analysisThresholds';
-  import { openVinoDeviceField } from './openVinoDeviceOptions';
+  import { isExplicitOpenVinoSelection, openVinoDeviceField } from './openVinoDeviceOptions';
   import { wizardState } from '$lib/desktop/features/wizard/wizardState.svelte';
   import type { InstalledModelContext } from '$lib/desktop/features/wizard/types';
   import {
     analysisCadence,
     invalidateAcousticModels,
+    onTopologyChanged,
     watchAcousticModels,
   } from '$lib/stores/acousticModels.svelte';
   import {
+    BATSPOT_STEP_SECONDS,
     BATTYBIRDNET_STEP_SECONDS,
     BSG_BAT_STEP_MAX_FRAMES,
     BSG_BAT_STEP_MIN_FRAMES,
@@ -114,6 +116,7 @@
   import ModelVariantPicker from '$lib/desktop/features/settings/components/ModelVariantPicker.svelte';
   import ModelBuildNotes from '$lib/desktop/features/settings/components/ModelBuildNotes.svelte';
   import ModelRegionSelector from '$lib/desktop/features/settings/components/ModelRegionSelector.svelte';
+  import BatModelThresholds from './BatModelThresholds_fork.svelte';
   import NumberField from '$lib/desktop/components/forms/NumberField.svelte';
   import FalsePositiveFilterControl, {
     type FilterLevel,
@@ -204,8 +207,9 @@
   // by hand; nothing enforces it, but it is only placeholder text, so drift
   // would be cosmetic.
   const DEFAULT_HUGGINGFACE_ENDPOINT = 'https://huggingface.co';
-  /** Catalog ID of the BSG-BAT model (the other bat catalog entries are BattyBirdNET models). */
+  /** Catalog IDs of the bat models that are not BattyBirdNET models. */
   const BSG_BAT_CATALOG_ID = 'bsg-bat';
+  const BATSPOT_CATALOG_ID = 'batspot';
   /** Frames are whole numbers. */
   const BSG_BAT_STEP_INCREMENT = 1;
   /** Decimals of the step shown in seconds (one frame is 2 ms, so 0.01 s is five frames). */
@@ -544,8 +548,15 @@
   const hasBatModel = $derived(catalog.some(e => e.installed && e.category === 'bat'));
   const hasBsgBatModel = $derived(catalog.some(e => e.installed && e.id === BSG_BAT_CATALOG_ID));
   const hasBattyBirdNetModel = $derived(
-    catalog.some(e => e.installed && e.category === 'bat' && e.id !== BSG_BAT_CATALOG_ID)
+    catalog.some(
+      e =>
+        e.installed &&
+        e.category === 'bat' &&
+        e.id !== BSG_BAT_CATALOG_ID &&
+        e.id !== BATSPOT_CATALOG_ID
+    )
   );
+  const hasBatSpotModel = $derived(catalog.some(e => e.installed && e.id === BATSPOT_CATALOG_ID));
   const batFPLevel = $derived(bat.falsePositiveFilter?.level ?? 0);
 
   // ── Detection thresholds table ────────────────────────────────────────
@@ -605,6 +616,8 @@
   });
   const batChange: ChangePair = $derived({
     original: {
+      forkModels: store.originalData.forkModels,
+      batspot: hasBatSpotModel ? store.originalData.batspot : undefined,
       batNighttimeOnly: store.originalData.bat?.nighttimeOnly,
       batUltrasonicFilter: store.originalData.bat?.ultrasonicFilter?.enabled ?? true,
       batDiscardUnlikely: store.originalData.bat?.ultrasonicFilter?.discardUnlikely ?? false,
@@ -616,6 +629,8 @@
       bsgBatStepFrames: hasBsgBatModel ? savedBsgBatStepFrames : undefined,
     },
     current: {
+      forkModels: store.formData.forkModels,
+      batspot: hasBatSpotModel ? store.formData.batspot : undefined,
       batNighttimeOnly: bat.nighttimeOnly,
       batUltrasonicFilter: bat.ultrasonicFilter?.enabled ?? true,
       batDiscardUnlikely: bat.ultrasonicFilter?.discardUnlikely ?? false,
@@ -649,6 +664,9 @@
   const selectedDevice = $derived(birdnet?.openVinoDevice || INFERENCE_AUTO);
   const savedBackend = $derived(store.originalData.birdnet?.backend || INFERENCE_AUTO);
   const savedDevice = $derived(store.originalData.birdnet?.openVinoDevice || INFERENCE_AUTO);
+  // Unless the saved selection is explicit, the server moves the models that ran on a failed
+  // GPU to the CPU; under an explicit selection its GPU models stay stopped.
+  const gpuFaultMovesModels = $derived(!isExplicitOpenVinoSelection(savedBackend, savedDevice));
   const inferenceChange: ChangePair = $derived({
     original: {
       backend: savedBackend,
@@ -694,9 +712,24 @@
   let inferenceBackends = $state<InferenceBackends | null>(null);
   let inferenceBackendsFailed = $state(false);
 
+  // Lookups can overlap and answer in any order, so a status publishes only when the server
+  // read it no earlier than the shown one (snapshotAtUnix). Within the same second the GPU
+  // fault wins: the server never clears it while it runs. A server restart stamps later
+  // snapshots, so its healthy status replaces a fault from the previous run.
+  let inferenceLookupRequested = false;
+  let inferenceSnapshotShown = Number.NEGATIVE_INFINITY;
+
   async function loadInferenceBackends() {
+    inferenceLookupRequested = true;
     try {
       const status = await api.get<InferenceStatusResponse>(INFERENCE_STATUS_ENDPOINT);
+      const snapshot = status.snapshotAtUnix;
+      if (snapshot < inferenceSnapshotShown) return;
+      const hidesShownFault =
+        inferenceBackends?.openvino.gpuFailed === true &&
+        status.backends.openvino.gpuFailed !== true;
+      if (snapshot === inferenceSnapshotShown && hidesShownFault) return;
+      inferenceSnapshotShown = snapshot;
       inferenceBackends = status.backends;
       inferenceBackendsFailed = false;
     } catch (e) {
@@ -709,6 +742,15 @@
   $effect(() => {
     if (pageTab === 'inference' && !inferenceBackends) untrack(() => void loadInferenceBackends());
   });
+
+  // The GPU fault latch trips while the page is open: the topology stream announces it, so
+  // refetch the status and the failed alert and labels appear without a reload.
+  $effect(() =>
+    onTopologyChanged(() => {
+      // A lookup in flight may predate the change, so refetch once the tab asked for the list.
+      if (inferenceLookupRequested) void loadInferenceBackends();
+    })
+  );
 
   // A choice the host lacks stays offered while it is selected or saved, so picking another
   // one keeps the way back to the saved choice.
@@ -1643,8 +1685,8 @@
   ];
 
   // Bat has only 3 meaningful levels: Off=bypass (1 det), Moderate and Strict. How many
-  // confirmations they need depends on the model's step (BattyBirdNET 1.5 s, BSG-BAT its
-  // configured step). Lenient is functionally identical to Off for BattyBirdNET, so it's excluded.
+  // confirmations they need depends on the model's step (BattyBirdNET 1.5 s, BatSpot 1 s,
+  // BSG-BAT its configured step). Lenient is functionally identical to Off for BattyBirdNET, so it's excluded.
   const BAT_FP_LEVELS: FilterLevel[] = [
     {
       value: 0,
@@ -1664,8 +1706,9 @@
   ];
 
   // Bat FP filter calculation helpers: the same confirmation formula as the backend, applied to
-  // the step each bat model runs at. BattyBirdNET has a fixed 1.5 s step; BSG-BAT uses the step in
-  // the form, so an unsaved step shows its count before saving.
+  // the step each bat model runs at. BattyBirdNET has a fixed 1.5 s step and BatSpot a fixed 1 s
+  // one; BSG-BAT uses the step in the form, so an unsaved step shows its count
+  // before saving.
   function battyBirdNetMinDetections(level: number): number {
     return minDetectionsForStep(BATTYBIRDNET_STEP_SECONDS, level);
   }
@@ -1697,16 +1740,26 @@
     const baseDescription = t(descKey);
     if (level === 0) return baseDescription;
 
-    if (hasBattyBirdNetModel && hasBsgBatModel) {
+    if (hasBattyBirdNetModel && hasBsgBatModel && !hasBatSpotModel) {
       return t('analysis.detection.batFalsePositiveFilter.detectionCountByModel', {
         batty: battyBirdNetMinDetections(level).toString(),
         bsgBat: bsgBatMinDetections(level).toString(),
         description: baseDescription,
       });
     }
-    const minDet = hasBsgBatModel ? bsgBatMinDetections(level) : battyBirdNetMinDetections(level);
+    const counts: [string, number][] = [];
+    if (hasBattyBirdNetModel) counts.push(['BattyBirdNET', battyBirdNetMinDetections(level)]);
+    if (hasBsgBatModel) counts.push(['BSG-BAT', bsgBatMinDetections(level)]);
+    if (hasBatSpotModel) {
+      counts.push(['BatSpot', minDetectionsForStep(BATSPOT_STEP_SECONDS, level)]);
+    }
+    // Model names need no translation, so any combination reuses the single-count sentence.
+    const count =
+      counts.length > 1
+        ? counts.map(([name, n]) => `${name}: ${n}`).join(' / ')
+        : (counts[0]?.[1] ?? battyBirdNetMinDetections(level)).toString();
     return t('analysis.detection.batFalsePositiveFilter.detectionCount', {
-      count: minDet.toString(),
+      count,
       description: baseDescription,
     });
   }
@@ -3169,6 +3222,12 @@
         </div>
       </div>
 
+      <div
+        class="mt-2 grid grid-cols-1 gap-6 border-t border-[var(--border-100)] pt-5 md:grid-cols-2"
+      >
+        <BatModelThresholds showBatSpot={hasBatSpotModel} />
+      </div>
+
       <!-- Bat False Positive Filter -->
       <div class="mt-2 border-t border-[var(--border-100)] pt-5">
         <FalsePositiveFilterControl
@@ -3256,6 +3315,16 @@
             label={t('analysis.inference.backendsLoading')}
           />
         </p>
+      {/if}
+      <!-- The text follows the saved selection, so the alert waits until the settings loaded. -->
+      {#if inferenceBackends?.openvino.gpuFailed && store.dataLoaded}
+        <ErrorAlert type="error" className="mb-6" data-testid="inference-gpu-failed">
+          {t(
+            gpuFaultMovesModels
+              ? 'analysis.inference.gpuFailedMoved'
+              : 'analysis.inference.gpuFailed'
+          )}
+        </ErrorAlert>
       {/if}
       <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
         <SelectDropdown

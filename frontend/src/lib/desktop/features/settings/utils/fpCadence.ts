@@ -64,6 +64,9 @@ const BSG_BAT_FRAME_NS = (BSG_BAT_HOP_SAMPLES * NS_PER_SECOND) / BSG_BAT_SAMPLE_
  */
 export const BATTYBIRDNET_STEP_SECONDS = BASE_CLIP_SECONDS / 2;
 
+/** Fixed step of BatSpot in seconds (classifier batSpotStepSamples at 250 kHz). */
+export const BATSPOT_STEP_SECONDS = 1;
+
 /**
  * The BSG-BAT step in frames the backend uses for a stored bsgbat.stepframes: the value when it
  * is a whole number inside the accepted range, otherwise the default (classifier.BSGBatStepSamples;
