@@ -617,6 +617,7 @@
   const batChange: ChangePair = $derived({
     original: {
       forkModels: store.originalData.forkModels,
+      batspot: hasBatSpotModel ? store.originalData.batspot : undefined,
       batNighttimeOnly: store.originalData.bat?.nighttimeOnly,
       batUltrasonicFilter: store.originalData.bat?.ultrasonicFilter?.enabled ?? true,
       batDiscardUnlikely: store.originalData.bat?.ultrasonicFilter?.discardUnlikely ?? false,
@@ -625,6 +626,7 @@
     },
     current: {
       forkModels: store.formData.forkModels,
+      batspot: hasBatSpotModel ? store.formData.batspot : undefined,
       batNighttimeOnly: bat.nighttimeOnly,
       batUltrasonicFilter: bat.ultrasonicFilter?.enabled ?? true,
       batDiscardUnlikely: bat.ultrasonicFilter?.discardUnlikely ?? false,
@@ -3146,7 +3148,7 @@
       <div
         class="mt-2 grid grid-cols-1 gap-6 border-t border-[var(--border-100)] pt-5 md:grid-cols-2"
       >
-        <BatModelThresholds />
+        <BatModelThresholds showBatSpot={hasBatSpotModel} />
       </div>
 
       <!-- Bat False Positive Filter -->

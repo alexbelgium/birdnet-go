@@ -58,7 +58,7 @@ func (f *batSpotFrontend) window(dst, pcm []float32) {
 
 	low, high := float32(math.Inf(1)), float32(math.Inf(-1))
 	for frame := range batSpotFrames {
-		power := f.power[frame*batSpotSTFTBins:]
+		power := f.power[frame*batSpotSTFTBins:][:batSpotSTFTBins]
 		// Compute dB once per cropped FFT bin. Nearest-neighbor expansion
 		// uses every cropped bin, so the same bins define the extrema.
 		var db [batSpotEndBin - batSpotFirstBin]float32

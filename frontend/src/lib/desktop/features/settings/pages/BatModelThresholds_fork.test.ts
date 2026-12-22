@@ -40,4 +40,20 @@ describe('fork bat thresholds', () => {
     await fireEvent.click(screen.getByRole('checkbox', { name: /BatDetect2/ }));
     expect(get(settingsStore).formData.forkModels?.batDetect2?.threshold).toBeGreaterThan(0);
   });
+  it('edits the BatSpot threshold without dropping its model paths', async () => {
+    settingsActions.updateSection('batspot', { threshold: 0.5, modelPath: '/batspot.onnx' });
+    renderTyped(BatModelThresholds, { props: { showBatSpot: true } });
+    const input = screen.getByRole('spinbutton', { name: /BatSpot/ });
+    expect(input).toHaveValue(0.5);
+    await fireEvent.input(input, { target: { value: '0.65' } });
+    await fireEvent.change(input);
+    expect(get(settingsStore).formData.batspot).toEqual({
+      threshold: 0.65,
+      modelPath: '/batspot.onnx',
+    });
+  });
+  it('hides the BatSpot threshold when BatSpot is not installed', () => {
+    renderTyped(BatModelThresholds);
+    expect(screen.queryByRole('spinbutton', { name: /BatSpot/ })).toBeNull();
+  });
 });
