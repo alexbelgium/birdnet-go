@@ -111,7 +111,6 @@ func doWorkspace(t *testing.T, e *echo.Echo, method, target, body string) *httpt
 }
 
 func TestSpeciesWorkspaceRoutesRequireAuth(t *testing.T) {
-	t.Parallel()
 	e := echo.New()
 	core := apitest.NewCore(t, apitest.WithEcho(e))
 	core.AuthMiddleware = func(echo.HandlerFunc) echo.HandlerFunc {
@@ -135,7 +134,6 @@ func TestSpeciesWorkspaceRoutesRequireAuth(t *testing.T) {
 }
 
 func TestSpeciesWorkspaceNotImplementedWithoutCapability(t *testing.T) {
-	t.Parallel()
 	e, _ := newWorkspaceTest(t, mocks.NewMockInterface(t))
 	for _, target := range []string{"/api/v2/species-workspace/species", "/api/v2/species-workspace/species/stats",
 		"/api/v2/species-workspace/best-recordings?species=A", "/api/v2/species-workspace/recordings?species=A"} {
@@ -144,7 +142,6 @@ func TestSpeciesWorkspaceNotImplementedWithoutCapability(t *testing.T) {
 }
 
 func TestGetWorkspaceSpecies(t *testing.T) {
-	t.Parallel()
 	seen := time.Date(2025, 5, 1, 6, 30, 0, 0, time.UTC)
 	store := &fakeWorkspaceStore{MockInterface: mocks.NewMockInterface(t), inventory: []datastore.SpeciesWorkspaceRow{
 		{ScientificName: "Turdus merula", CommonName: "Blackbird", SpeciesCode: "eurbla", Total: 12, Locked: 2, FirstSeen: seen, LastSeen: seen},
@@ -168,7 +165,6 @@ func TestGetWorkspaceSpecies(t *testing.T) {
 }
 
 func TestGetWorkspaceSpeciesStats(t *testing.T) {
-	t.Parallel()
 	store := &fakeWorkspaceStore{MockInterface: mocks.NewMockInterface(t), stats: []datastore.SpeciesWorkspaceStats{
 		{ScientificName: "Turdus merula", Correct: 3, FalsePositive: 1},
 		{ScientificName: "Strix aluco", FalsePositive: 2},
@@ -190,7 +186,6 @@ func TestGetWorkspaceSpeciesStats(t *testing.T) {
 }
 
 func TestGetWorkspaceBestRecordings(t *testing.T) {
-	t.Parallel()
 	store := &fakeWorkspaceStore{MockInterface: mocks.NewMockInterface(t), candidates: map[string][]datastore.SpeciesRecordingCandidate{
 		"Turdus merula": {
 			{ID: 1, Confidence: 0.7, ClipName: "missing.wav", Locked: true},
@@ -242,7 +237,6 @@ func TestGetWorkspaceBestRecordings(t *testing.T) {
 }
 
 func TestGetWorkspaceRecordings(t *testing.T) {
-	t.Parallel()
 	at := time.Date(2025, 5, 2, 5, 14, 0, 0, time.UTC)
 	store := &fakeWorkspaceStore{MockInterface: mocks.NewMockInterface(t), recTotal: 51, recordings: []datastore.SpeciesWorkspaceRecording{
 		{Note: datastore.Note{ID: 7, ScientificName: "Turdus merula", Date: "2025-05-02", Time: "05:14:00", Confidence: 0.9}, DetectedAt: at, ModelName: "BirdNET"},
@@ -285,7 +279,6 @@ func TestGetWorkspaceRecordings(t *testing.T) {
 }
 
 func TestDeleteWorkspaceSpeciesChunk(t *testing.T) {
-	t.Parallel()
 	store := &fakeWorkspaceStore{
 		MockInterface: mocks.NewMockInterface(t),
 		chunk: datastore.SpeciesDeleteChunk{
@@ -312,7 +305,6 @@ func TestDeleteWorkspaceSpeciesChunk(t *testing.T) {
 }
 
 func TestWorkspaceMemberships(t *testing.T) {
-	t.Parallel()
 	e, h := newWorkspaceTest(t, mocks.NewMockInterface(t), apitest.WithSettingsFunc(func(s *conf.Settings) {
 		s.Realtime.Species.Include = []string{"Blackbird"}
 		s.Realtime.Species.Confirmed = nil
@@ -340,7 +332,6 @@ func TestWorkspaceMemberships(t *testing.T) {
 }
 
 func TestWorkspaceLayout(t *testing.T) {
-	t.Parallel()
 	e, h := newWorkspaceTest(t, mocks.NewMockInterface(t))
 
 	rec := doWorkspace(t, e, http.MethodGet, "/api/v2/species-workspace/layout", "")
@@ -364,7 +355,6 @@ func TestWorkspaceLayout(t *testing.T) {
 }
 
 func TestRemoveClipFiles(t *testing.T) {
-	t.Parallel()
 	_, h := newWorkspaceTest(t, mocks.NewMockInterface(t))
 	exportDir := h.CurrentSettings().Realtime.Audio.Export.Path
 	sfs, err := securefs.New(exportDir)

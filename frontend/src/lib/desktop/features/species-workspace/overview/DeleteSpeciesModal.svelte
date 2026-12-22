@@ -21,8 +21,10 @@
 
   let { target, onClose, onChanged }: Props = $props();
 
-  type Phase = 'loading' | 'confirm' | 'running' | 'done' | 'error';
+  // loadError is apart from error: its retry must load the counts, never delete.
+  type Phase = 'loading' | 'loadError' | 'confirm' | 'running' | 'done' | 'error';
   let phase = $state<Phase>('loading');
+  let loadAttempt = $state(0);
   let row = $state<WorkspaceSpecies | null>(null);
   let falsePositive = $state<number | null>(null);
   let progress = $state<DeleteProgress | null>(null);
@@ -37,6 +39,7 @@
 
   $effect(() => {
     if (!target) return;
+    void loadAttempt;
     const name = target.scientificName;
     const loadController = new AbortController();
     phase = 'loading';
@@ -58,7 +61,7 @@
         errorMessage = t('speciesWorkspace.states.loadFailed', {
           what: t('speciesWorkspace.groups.inventory'),
         });
-        phase = 'error';
+        phase = 'loadError';
       });
     return () => loadController.abort();
   });
@@ -132,9 +135,9 @@
               locked: formatCount(progress.locked + (row?.locked ?? 0)),
             })}
           </span>
-          <span class="font-medium tabular-nums"
-            >{formatPercent(Math.min(progress.deleted / progressMax, 1))}</span
-          >
+          <span class="font-medium tabular-nums">
+            {formatPercent(Math.min(progress.deleted / progressMax, 1))}
+          </span>
         </div>
         <progress
           class="progress progress-error w-full"
@@ -147,7 +150,7 @@
 
     {#if phase === 'done'}
       <p role="status">{t('speciesWorkspace.delete.done')}</p>
-    {:else if phase === 'error'}
+    {:else if phase === 'error' || phase === 'loadError'}
       <p role="alert" class="text-[var(--color-error)]">{errorMessage}</p>
     {/if}
   </div>
@@ -158,19 +161,26 @@
         {t('speciesWorkspace.delete.stop')}
       </button>
     {:else if phase === 'confirm' && row && deletable > 0}
-      <button type="button" class="btn btn-ghost" onclick={close}
-        >{t('common.buttons.cancel')}</button
-      >
+      <button type="button" class="btn btn-ghost" onclick={close}>
+        {t('common.buttons.cancel')}
+      </button>
       <button type="button" class="btn btn-error" onclick={run}>
         {t('speciesWorkspace.delete.confirm', { count: formatCount(deletable) })}
       </button>
+    {:else if phase === 'loadError'}
+      <button type="button" class="btn btn-ghost" onclick={close}>
+        {t('common.buttons.close')}
+      </button>
+      <button type="button" class="btn btn-primary" onclick={() => loadAttempt++}>
+        {t('speciesWorkspace.states.retry')}
+      </button>
     {:else if phase === 'error' && target}
-      <button type="button" class="btn btn-ghost" onclick={close}
-        >{t('common.buttons.close')}</button
-      >
-      <button type="button" class="btn btn-error" onclick={run}
-        >{t('speciesWorkspace.states.retry')}</button
-      >
+      <button type="button" class="btn btn-ghost" onclick={close}>
+        {t('common.buttons.close')}
+      </button>
+      <button type="button" class="btn btn-error" onclick={run}>
+        {t('speciesWorkspace.states.retry')}
+      </button>
     {:else}
       <button type="button" class="btn" onclick={close}>{t('common.buttons.close')}</button>
     {/if}

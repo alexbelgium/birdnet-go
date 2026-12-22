@@ -181,7 +181,7 @@ func (ds *Datastore) SpeciesWorkspaceStats(ctx context.Context, scientificName s
 		N        int64
 	}
 	var reviews []reviewRow
-	if err := forLabels(db.Table(prefix+"detection_reviews r").Select("d.label_id, r.verified, COUNT(*) AS n").
+	if err := forLabels(db.Table(prefix + "detection_reviews r").Select("d.label_id, r.verified, COUNT(*) AS n").
 		Joins(fmt.Sprintf("JOIN %sdetections d ON d.id = r.detection_id", prefix))).
 		Group("d.label_id, r.verified").Scan(&reviews).Error; err != nil {
 		return nil, wsError(err, "load_review_counts")
@@ -413,58 +413,65 @@ func (ds *Datastore) SpeciesWorkspaceDeleteChunk(ctx context.Context, scientific
 		Where("d.label_id IN ?", labelIDs).Where(lockFree).Limit(limit).Scan(&picked).Error; err != nil {
 		return chunk, wsError(err, "select_chunk")
 	}
-	if len(picked) > 0 {
-		ids := make([]uint, len(picked))
-		for i, p := range picked {
-			ids[i] = p.ID
-		}
-		err = datastore.RetryOnLock(ctx, "species_workspace_delete", func() error {
-			return db.Exec(fmt.Sprintf(
+	// One transaction: a failure after the DELETE must restore the rows, because the
+	// caller needs the returned clip names to remove the files. The DELETE runs first,
+	// so SQLite takes the write lock at once instead of upgrading a read.
+	err = datastore.RetryTransactionOnLock(ctx, db, "species_workspace_delete", func(tx *gorm.DB) error {
+		chunk = datastore.SpeciesDeleteChunk{}
+		if len(picked) > 0 {
+			ids := make([]uint, len(picked))
+			for i, p := range picked {
+				ids[i] = p.ID
+			}
+			if err := tx.Exec(fmt.Sprintf(
 				"DELETE FROM %sdetections WHERE id IN ? AND label_id IN ? AND NOT EXISTS (SELECT 1 FROM %sdetection_locks k WHERE k.detection_id = %sdetections.id)",
-				prefix, prefix, prefix), ids, labelIDs).Error
-		}, ds.metrics)
-		if err != nil {
-			return chunk, wsError(err, "delete_chunk")
-		}
-		type keptRow struct {
-			ID      uint
-			LabelID uint
-		}
-		var kept []keptRow
-		if err := db.Table(prefix+"detections").Select("id, label_id").Where("id IN ?", ids).Scan(&kept).Error; err != nil {
-			return chunk, wsError(err, "recheck_chunk")
-		}
-		keptIDs := make(map[uint]bool, len(kept))
-		for _, k := range kept {
-			keptIDs[k.ID] = true
-			if slices.Contains(labelIDs, k.LabelID) {
-				chunk.Locked++
-			} else {
-				chunk.Reassigned++
+				prefix, prefix, prefix), ids, labelIDs).Error; err != nil {
+				return err
+			}
+			type keptRow struct {
+				ID      uint
+				LabelID uint
+			}
+			var kept []keptRow
+			if err := tx.Table(prefix+"detections").Select("id, label_id").Where("id IN ?", ids).Scan(&kept).Error; err != nil {
+				return err
+			}
+			keptIDs := make(map[uint]bool, len(kept))
+			for _, k := range kept {
+				keptIDs[k.ID] = true
+				if slices.Contains(labelIDs, k.LabelID) {
+					chunk.Locked++
+				} else {
+					chunk.Reassigned++
+				}
+			}
+			for _, p := range picked {
+				if keptIDs[p.ID] {
+					continue
+				}
+				d := datastore.DeletedDetection{ID: p.ID}
+				if p.ClipName != nil {
+					d.ClipName = strings.TrimSpace(*p.ClipName)
+				}
+				chunk.Deleted = append(chunk.Deleted, d)
 			}
 		}
-		for _, p := range picked {
-			if keptIDs[p.ID] {
-				continue
-			}
-			d := datastore.DeletedDetection{ID: p.ID}
-			if p.ClipName != nil {
-				d.ClipName = strings.TrimSpace(*p.ClipName)
-			}
-			chunk.Deleted = append(chunk.Deleted, d)
+		// Remaining = total - locked, from two index-driven counts; a NOT EXISTS scan
+		// over every detection of a large species takes most of a second.
+		var total, locked int64
+		if err := tx.Table(prefix+"detections").Where("label_id IN ?", labelIDs).Count(&total).Error; err != nil {
+			return err
 		}
+		if err := tx.Table(prefix+"detection_locks k").
+			Joins(fmt.Sprintf("JOIN %sdetections d ON d.id = k.detection_id", prefix)).
+			Where("d.label_id IN ?", labelIDs).Count(&locked).Error; err != nil {
+			return err
+		}
+		chunk.Remaining = max(total-locked, 0)
+		return nil
+	}, ds.metrics)
+	if err != nil {
+		return datastore.SpeciesDeleteChunk{}, wsError(err, "delete_chunk")
 	}
-	// Remaining = total - locked, from two index-driven counts; a NOT EXISTS scan
-	// over every detection of a large species takes most of a second.
-	var total, locked int64
-	if err := db.Table(prefix+"detections").Where("label_id IN ?", labelIDs).Count(&total).Error; err != nil {
-		return chunk, wsError(err, "count_remaining")
-	}
-	if err := db.Table(prefix+"detection_locks k").
-		Joins(fmt.Sprintf("JOIN %sdetections d ON d.id = k.detection_id", prefix)).
-		Where("d.label_id IN ?", labelIDs).Count(&locked).Error; err != nil {
-		return chunk, wsError(err, "count_remaining")
-	}
-	chunk.Remaining = max(total-locked, 0)
 	return chunk, nil
 }

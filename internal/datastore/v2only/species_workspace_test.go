@@ -1,14 +1,17 @@
 package v2only
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/tphakala/birdnet-go/internal/datastore"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/entities"
+	"github.com/tphakala/birdnet-go/internal/errors"
 )
 
 // seedWorkspaceDetection stores a detection for label under the default model,
@@ -165,4 +168,27 @@ func TestSpeciesWorkspace_V2(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, rows, 1)
 	})
+}
+
+// TestSpeciesWorkspaceDeleteChunk_RollsBack checks that a query failing after the
+// DELETE restores the detections, whose clip names would otherwise be lost.
+func TestSpeciesWorkspaceDeleteChunk_RollsBack(t *testing.T) {
+	t.Parallel()
+	ds, cleanup := setupTestDatastore(t)
+	defer cleanup()
+	id := seedWorkspaceDetection(t, ds, "Turdus merula", 0, time.Now(), 0.7, "a.wav")
+
+	errCount := errors.NewStd("count failed")
+	require.NoError(t, ds.manager.DB().Callback().Query().Before("gorm:query").Register("test:fail_lock_count", func(tx *gorm.DB) {
+		if expr := tx.Statement.TableExpr; expr != nil && strings.Contains(expr.SQL, "detection_locks") {
+			_ = tx.AddError(errCount)
+		}
+	}))
+	chunk, err := ds.SpeciesWorkspaceDeleteChunk(t.Context(), "Turdus merula", 10)
+
+	require.ErrorIs(t, err, errCount)
+	assert.Empty(t, chunk.Deleted)
+	var left int64
+	require.NoError(t, ds.manager.DB().Model(&entities.Detection{}).Where("id = ?", id).Count(&left).Error)
+	assert.Equal(t, int64(1), left, "the delete is rolled back")
 }
