@@ -762,11 +762,11 @@
       },
       "noSpecies": "Ingen arter registreret på denne dato",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Alle",
+        "bird": "Fugle",
+        "bat": "Flagermus",
+        "other": "Andre",
+        "ariaLabel": "Filtrer arter efter gruppe (nu {current})"
       },
       "history": {
         "title": "Detektionshistorik for {species}",

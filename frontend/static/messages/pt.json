@@ -762,11 +762,11 @@
       },
       "noSpecies": "Nenhuma espécie detectada nesta data",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Todas",
+        "bird": "Aves",
+        "bat": "Morcegos",
+        "other": "Outras",
+        "ariaLabel": "Filtrar espécies por grupo (atualmente {current})"
       },
       "history": {
         "title": "Histórico de deteções de {species}",

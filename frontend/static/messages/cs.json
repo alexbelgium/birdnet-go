@@ -762,11 +762,11 @@
       },
       "noSpecies": "V tento den nebyly detekovány žádné druhy",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Vše",
+        "bird": "Ptáci",
+        "bat": "Netopýři",
+        "other": "Ostatní",
+        "ariaLabel": "Filtrovat druhy podle skupiny (nyní {current})"
       },
       "history": {
         "title": "Historie detekcí: {species}",

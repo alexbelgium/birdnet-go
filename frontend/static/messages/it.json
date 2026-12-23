@@ -762,11 +762,11 @@
       },
       "noSpecies": "Nessuna specie rilevata in questa data",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Tutte",
+        "bird": "Uccelli",
+        "bat": "Pipistrelli",
+        "other": "Altre",
+        "ariaLabel": "Filtra le specie per gruppo (attualmente {current})"
       },
       "history": {
         "title": "Cronologia rilevamenti di {species}",

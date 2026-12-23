@@ -762,11 +762,11 @@
       },
       "noSpecies": "Inga arter detekterade detta datum",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Alla",
+        "bird": "Fåglar",
+        "bat": "Fladdermöss",
+        "other": "Övriga",
+        "ariaLabel": "Filtrera arter efter grupp (nu {current})"
       },
       "history": {
         "title": "Detektionshistorik för {species}",

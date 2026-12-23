@@ -762,11 +762,11 @@
       },
       "noSpecies": "Ezen a napon nem észleltek fajokat",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Összes",
+        "bird": "Madarak",
+        "bat": "Denevérek",
+        "other": "Egyéb",
+        "ariaLabel": "Fajok szűrése csoport szerint (jelenleg {current})"
       },
       "history": {
         "title": "Észlelési előzmények: {species}",
