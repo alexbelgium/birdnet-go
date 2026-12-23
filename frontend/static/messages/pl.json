@@ -746,11 +746,11 @@
       },
       "noSpecies": "Nie wykryto gatunków w tym dniu",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Wszystkie",
+        "bird": "Ptaki",
+        "bat": "Nietoperze",
+        "other": "Inne",
+        "ariaLabel": "Filtruj gatunki według grupy (obecnie {current})"
       },
       "history": {
         "title": "Historia wykryć: {species}",

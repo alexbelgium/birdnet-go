@@ -746,11 +746,11 @@
       },
       "noSpecies": "Aucune espèce détectée à cette date",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Toutes",
+        "bird": "Oiseaux",
+        "bat": "Chauves-souris",
+        "other": "Autres",
+        "ariaLabel": "Filtrer les espèces par groupe (actuellement {current})"
       },
       "history": {
         "title": "Historique des détections : {species}",

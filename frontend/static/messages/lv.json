@@ -746,11 +746,11 @@
       },
       "noSpecies": "Šajā datumā nav atklāta neviena suga",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Visas",
+        "bird": "Putni",
+        "bat": "Sikspārņi",
+        "other": "Citas",
+        "ariaLabel": "Filtrēt sugas pēc grupas (pašlaik {current})"
       },
       "history": {
         "title": "Noteikšanas vēsture: {species}",

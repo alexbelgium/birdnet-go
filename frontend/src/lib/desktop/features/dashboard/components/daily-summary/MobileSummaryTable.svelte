@@ -406,10 +406,9 @@
     left: -0.25rem;
     right: -0.25rem;
     bottom: 100%;
-    height: var(--pin-shift, 0px);
+    height: var(--pin-shift, 0);
     background: color-mix(in srgb, var(--color-base-100) 75%, black 25%);
     backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
     pointer-events: none;
     z-index: -1;
   }
@@ -441,7 +440,6 @@
     z-index: 50;
     background: color-mix(in srgb, var(--color-base-100) 92%, transparent);
     backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
     isolation: isolate;
   }
 

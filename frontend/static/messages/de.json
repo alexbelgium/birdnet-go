@@ -746,11 +746,11 @@
       },
       "noSpecies": "Keine Arten an diesem Datum erkannt",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Alle",
+        "bird": "Vögel",
+        "bat": "Fledermäuse",
+        "other": "Andere",
+        "ariaLabel": "Arten nach Gruppe filtern (aktuell {current})"
       },
       "history": {
         "title": "Erkennungsverlauf: {species}",

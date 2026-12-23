@@ -746,11 +746,11 @@
       },
       "noSpecies": "No se detectaron especies en esta fecha",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Todas",
+        "bird": "Aves",
+        "bat": "Murciélagos",
+        "other": "Otras",
+        "ariaLabel": "Filtrar especies por grupo (actualmente {current})"
       },
       "history": {
         "title": "Historial de detecciones de {species}",

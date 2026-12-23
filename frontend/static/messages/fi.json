@@ -746,11 +746,11 @@
       },
       "noSpecies": "Ei havaintoja tänä päivänä",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Kaikki",
+        "bird": "Linnut",
+        "bat": "Lepakot",
+        "other": "Muut",
+        "ariaLabel": "Suodata lajit ryhmän mukaan (nyt {current})"
       },
       "history": {
         "title": "Havaintohistoria: {species}",

@@ -746,11 +746,11 @@
       },
       "noSpecies": "Geen soorten herkend op deze datum",
       "taxonFilter": {
-        "all": "All",
-        "bird": "Birds",
-        "bat": "Bats",
-        "other": "Others",
-        "ariaLabel": "Filter species by group (currently {current})"
+        "all": "Alle",
+        "bird": "Vogels",
+        "bat": "Vleermuizen",
+        "other": "Overige",
+        "ariaLabel": "Soorten filteren op groep (nu {current})"
       },
       "history": {
         "title": "Detectiegeschiedenis van {species}",
