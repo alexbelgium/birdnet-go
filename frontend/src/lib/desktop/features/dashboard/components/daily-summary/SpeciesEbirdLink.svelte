@@ -16,7 +16,7 @@
     href={buildEbirdUrl(speciesCode, getLocale())}
     target="_blank"
     rel="noopener noreferrer"
-    class="shrink-0 opacity-40 hover:opacity-100 hover:text-[var(--color-primary)]"
+    class="shrink-0 opacity-40 hover:opacity-100 hover:text-[var(--text-primary)]"
     title="View on eBird"
     aria-label="View {displayName} on eBird"
   >

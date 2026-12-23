@@ -197,7 +197,7 @@
         </a>
         <button
           class="card-history-btn"
-          aria-label="Detection history for {displayName}"
+          aria-label="Graph of the detection history for {displayName}"
           onclick={(e: MouseEvent) => {
             e.stopPropagation();
             showHistory = true;
@@ -219,7 +219,7 @@
           <TrendingUp class="card-trend trend-up size-3" />
         {/if}
         <span class="card-meta-sep">-</span>
-        <span class="card-conf-val" style:color={computeConfidenceColor(pct)}>
+        <span class="card-conf-val" style:--conf-color={computeConfidenceColor(pct)}>
           {pct}% max conf.
         </span>
         {#if lastSeen}
@@ -425,7 +425,7 @@
     flex-shrink: 0;
     font-size: 0.6rem;
     font-weight: 600;
-    color: var(--color-primary);
+    color: var(--text-primary);
     text-decoration: none;
     border: 1px solid color-mix(in srgb, var(--color-primary) 50%, transparent);
     border-radius: 9999px;
@@ -515,6 +515,9 @@
   }
 
   .card-conf-val {
+    /* The hue shows the confidence; half base text colour keeps it readable in
+       both themes. */
+    color: color-mix(in srgb, var(--conf-color), var(--color-base-content));
     font-size: 0.65rem;
     font-weight: 700;
     line-height: 1;
@@ -677,11 +680,11 @@
   }
 
   .card-sun-mark.sun-rise {
-    color: var(--color-warning);
+    color: var(--text-warning);
   }
 
   .card-sun-mark.sun-set {
-    color: var(--color-info);
+    color: var(--text-info);
   }
 
   .card-axis {

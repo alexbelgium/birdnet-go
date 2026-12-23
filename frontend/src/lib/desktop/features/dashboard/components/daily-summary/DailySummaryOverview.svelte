@@ -33,7 +33,7 @@
     if (stats.newSpecies > 0) {
       items.push({
         icon: Star,
-        iconClass: 'text-[var(--color-warning)]',
+        iconClass: 'text-[var(--text-warning)]',
         count: stats.newSpecies,
         label: 'new',
       });
