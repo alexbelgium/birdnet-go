@@ -14,12 +14,13 @@
 
   interface Props {
     data: DailySpeciesSummary[];
-    selectedDate: string;
+    /** Current hour on the server when today is shown, null for a past day. */
+    currentHour: number | null;
   }
 
-  let { data, selectedDate }: Props = $props();
+  let { data, currentHour }: Props = $props();
 
-  const stats = $derived(computeOverviewStats(data, selectedDate));
+  const stats = $derived(computeOverviewStats(data, currentHour));
 
   // Base three stats, plus "new species" when any are new today. Built
   // dynamically so an absent new-species stat leaves no divider.

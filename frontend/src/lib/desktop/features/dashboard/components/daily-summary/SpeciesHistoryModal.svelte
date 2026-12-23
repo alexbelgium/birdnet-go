@@ -392,10 +392,10 @@
   ontouchstart={stopTouch}
   ontouchend={stopTouch}
 >
-  {#snippet header()}
+  {#snippet header({ titleId })}
     <div class="hist-header">
       <div class="hist-titles">
-        <h3 id="modal-title" class="hist-title">
+        <h3 id={titleId} class="hist-title">
           {dialogTitle}
         </h3>
         <span class="hist-subtitle">{subtitle}</span>
@@ -534,16 +534,14 @@
         </div>
         {#if displayed.showAvg}
           <div class="hist-legend">
-            <span class="hist-legend-item"
-              ><span class="hist-swatch-bar"></span>{t(
-                'dashboard.dailySummary.history.daily'
-              )}</span
-            >
-            <span class="hist-legend-item"
-              ><span class="hist-swatch-avg"></span>{t(
+            <span class="hist-legend-item">
+              <span class="hist-swatch-bar"></span>{t('dashboard.dailySummary.history.daily')}
+            </span>
+            <span class="hist-legend-item">
+              <span class="hist-swatch-avg"></span>{t(
                 'dashboard.dailySummary.history.movingAverage'
-              )}</span
-            >
+              )}
+            </span>
           </div>
         {/if}
       {/if}
