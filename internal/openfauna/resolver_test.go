@@ -127,6 +127,19 @@ func TestResolver_RebuildResolvesFromIndexAndHotSwaps_Embedded(t *testing.T) {
 	assert.Equal(t, enOnlyName, r.Resolve(enOnlySpecies, ""))
 }
 
+func TestResolver_CanonicalAliasUsesRequestedLocale_Embedded(t *testing.T) {
+	t.Parallel()
+
+	r := NewResolver()
+	require.NoError(t, r.Rebuild([]string{"Accipiter gentilis", "Astur gentilis"}, "fi"))
+	for _, scientific := range []string{"Accipiter gentilis", "Astur gentilis"} {
+		assert.Equal(t, "kanahaukka", r.Resolve(scientific, ""))
+		name, ok := r.ResolveLocal(scientific)
+		require.True(t, ok)
+		assert.Equal(t, "kanahaukka", name)
+	}
+}
+
 // TestResolver_SlowPath_Embedded covers species outside the working set: the on-demand
 // Lookup in the active locale, the per-species English fallback, and the memo of both.
 func TestResolver_SlowPath_Embedded(t *testing.T) {

@@ -23,6 +23,23 @@ func TestLookupCommonNames_Embedded(t *testing.T) {
 	}, got)
 }
 
+func TestLookupCommonNames_CanonicalAliasUsesRequestedLocale(t *testing.T) {
+	t.Parallel()
+
+	inputs := []string{"Accipiter gentilis", "Astur gentilis"}
+	got := LookupCommonNames(inputs, "fi")
+	for _, scientific := range inputs {
+		assert.Equal(t, "kanahaukka", got[scientific])
+	}
+
+	r := NewResolver()
+	require.NoError(t, r.Rebuild(nil, "fi"))
+	got = r.ResolveLocalizedBatch(inputs)
+	for _, scientific := range inputs {
+		assert.Equal(t, "kanahaukka", got[scientific])
+	}
+}
+
 func TestResolver_ResolveLocalizedBatch_UsesBuiltLocale(t *testing.T) {
 	t.Parallel()
 
