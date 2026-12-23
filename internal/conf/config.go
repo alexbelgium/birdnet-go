@@ -1492,6 +1492,7 @@ type BatConfig struct {
 	NighttimeOnly       bool                        `yaml:"nighttimeonly" json:"nighttimeOnly"`                         // restrict bat detection to nighttime (civil dusk to civil dawn)
 	FalsePositiveFilter FalsePositiveFilterSettings `yaml:"falsepositivefilter" json:"falsePositiveFilter"`             // false positive filtering for bat detections (level 0-5)
 	UltrasonicFilter    UltrasonicFilterConfig      `yaml:"ultrasonicfilter" json:"ultrasonicFilter"`                   // post-detection ultrasonic validation filter
+	Gate                BatGateConfig               `yaml:"gate" json:"gate"`                                           // pre-inference gate for selected bat models
 }
 
 // UltrasonicFilterConfig controls the post-detection ultrasonic validation filter for bat detections.

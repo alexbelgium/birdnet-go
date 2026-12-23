@@ -426,11 +426,41 @@
         "ultrasonicfilter": {
           "$ref": "#/$defs/UltrasonicFilterConfig",
           "description": "post-detection ultrasonic validation filter"
+        },
+        "gate": {
+          "$ref": "#/$defs/BatGateConfig",
+          "description": "pre-inference gate for selected bat models"
         }
       },
       "additionalProperties": false,
       "type": "object",
       "description": "BatConfig holds configuration for bat detection using BirdNET v2.4 embeddings."
+    },
+    "BatGateConfig": {
+      "properties": {
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "classifier registry IDs; empty disables the gate"
+        },
+        "dryrun": {
+          "type": "boolean",
+          "description": "log what would be skipped, still run the models"
+        },
+        "mainshz": {
+          "type": "integer",
+          "description": "mains frequency of the interference, 50 or 60"
+        },
+        "sensitivity": {
+          "type": "string",
+          "description": "high, normal or low; anything else means normal"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "BatGateConfig controls the signal check run before selected bat models."
     },
     "BatModelsConfig": {
       "properties": {

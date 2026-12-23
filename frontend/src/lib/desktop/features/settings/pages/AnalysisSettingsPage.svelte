@@ -116,6 +116,7 @@
   import ModelVariantPicker from '$lib/desktop/features/settings/components/ModelVariantPicker.svelte';
   import ModelBuildNotes from '$lib/desktop/features/settings/components/ModelBuildNotes.svelte';
   import ModelRegionSelector from '$lib/desktop/features/settings/components/ModelRegionSelector.svelte';
+  import BatGateSettings, { batGateValues } from './BatGateSettings_fork.svelte';
   import BatModelThresholds from './BatModelThresholds_fork.svelte';
   import NumberField from '$lib/desktop/components/forms/NumberField.svelte';
   import FalsePositiveFilterControl, {
@@ -621,6 +622,7 @@
       batNighttimeOnly: store.originalData.bat?.nighttimeOnly,
       batUltrasonicFilter: store.originalData.bat?.ultrasonicFilter?.enabled ?? true,
       batDiscardUnlikely: store.originalData.bat?.ultrasonicFilter?.discardUnlikely ?? false,
+      batGate: batGateValues(store.originalData.bat?.gate),
       batFPFilter: store.originalData.bat?.falsePositiveFilter?.level ?? 0,
       bsgBatStepFrames: hasBsgBatModel ? savedBsgBatStepFrames : undefined,
     },
@@ -630,6 +632,7 @@
       batNighttimeOnly: bat.nighttimeOnly,
       batUltrasonicFilter: bat.ultrasonicFilter?.enabled ?? true,
       batDiscardUnlikely: bat.ultrasonicFilter?.discardUnlikely ?? false,
+      batGate: batGateValues(bat.gate),
       batFPFilter: batFPLevel,
       bsgBatStepFrames: hasBsgBatModel ? bsgBatStepFrames : undefined,
     },
@@ -3143,6 +3146,7 @@
             onUpdate={updateBatDiscardUnlikely}
           />
         {/if}
+        <BatGateSettings />
       </div>
 
       <div

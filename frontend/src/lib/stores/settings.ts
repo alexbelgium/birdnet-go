@@ -159,6 +159,12 @@ export interface BatSettings {
     enabled: boolean;
     discardUnlikely?: boolean;
   };
+  gate?: {
+    models?: string[];
+    dryRun?: boolean;
+    mainsHz?: number;
+    sensitivity?: string;
+  };
 }
 
 // BSG-BAT bat classifier. It has its own confidence threshold; the schedule, false positive
