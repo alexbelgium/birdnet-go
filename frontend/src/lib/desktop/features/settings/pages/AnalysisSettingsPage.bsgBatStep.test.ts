@@ -127,6 +127,7 @@ const BAT_TITLE = 'analysis.bat.title';
 const HAS_CHANGES = 'settings.tabs.hasChanges';
 const BATTY_CATALOG_ID = 'bat-test';
 const BSG_BAT_CATALOG_ID = 'bsg-bat';
+const BATSPOT_CATALOG_ID = 'batspot';
 const MODERATE = 2;
 const STRICT = 4;
 
@@ -503,6 +504,23 @@ describe('AnalysisSettingsPage BSG-BAT analysis step', () => {
       expect(paramsFor(`${BAT}.detectionCountByModel`).at(-1)).toMatchObject({
         batty: '2',
         bsgBat: '4',
+      });
+    });
+
+    it('states the BatSpot count at its fixed 1 s step when only BatSpot is installed', async () => {
+      seedBatLevel(STRICT);
+      await renderWithCatalog(BATSPOT_CATALOG_ID);
+
+      expect(paramsFor(`${BAT}.detectionCount`).at(-1)).toMatchObject({ count: '4' });
+    });
+
+    it('names each installed bat model with its own count', async () => {
+      seedBatLevel(STRICT);
+      seedSection('bsgbat', { threshold: 0.5, stepFrames: 512 });
+      await renderWithCatalog(BATTY_CATALOG_ID, BSG_BAT_CATALOG_ID, BATSPOT_CATALOG_ID);
+
+      expect(paramsFor(`${BAT}.detectionCount`).at(-1)).toMatchObject({
+        count: 'BattyBirdNET: 3 / BSG-BAT: 4 / BatSpot: 4',
       });
     });
   });

@@ -62,7 +62,9 @@ func TestParticipatesInRangeFilter_ExpectedPerModel(t *testing.T) {
 		RegistryIDBirdNETPlusV3: true, // mapped geomodel v3
 		RegistryIDPerchV2:       true, // mapped geomodel v3, scientific-name labels
 		RegistryIDBat:           false,
+		RegistryIDBatDetect2:    false,
 		RegistryIDBSGBat:        false,
+		RegistryIDBatSpot:       false,
 		RegistryIDBSG:           false,
 	}
 	for id, expected := range want {
