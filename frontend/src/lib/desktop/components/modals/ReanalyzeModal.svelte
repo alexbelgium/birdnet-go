@@ -29,13 +29,14 @@
 
   const detectionId = $derived(detection?.id ?? null);
   const isLocked = $derived(detection?.locked === true);
-  const currentSpeciesKey = $derived(
-    detection?.scientificName ? normalizeForLookup(detection.scientificName) : ''
-  );
   const logger = loggers.ui;
 
   let isRunning = $state(false);
   let result = $state<ReanalyzeResult | null>(null);
+  // The response gives the detection's species under the name its predictions use.
+  const currentSpeciesKey = $derived(
+    normalizeForLookup(result?.currentScientificName || (detection?.scientificName ?? ''))
+  );
   let errorMessage = $state<string | null>(null);
   // Separate counters, so a write does not discard a reanalysis that is still running.
   let inferenceSeq = 0;
@@ -459,13 +460,13 @@
             <table class="table table-xs w-full text-xs">
               <thead>
                 <tr>
-                  <th class="text-left text-xs">Species</th>
+                  <th scope="col" class="text-left text-xs">Species</th>
                   {#each result.modelsRun as m (m.id)}
-                    <th class="text-right align-bottom text-xs">
+                    <th scope="col" class="text-right align-bottom text-xs">
                       <div>{m.name}</div>
                     </th>
                   {/each}
-                  <th></th>
+                  <th scope="col"></th>
                 </tr>
               </thead>
               <tbody>

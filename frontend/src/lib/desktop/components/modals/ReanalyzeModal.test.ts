@@ -94,6 +94,7 @@ const twoModelResult = {
     { id: 'Perch_V2', name: 'Perch v2', sampleRate: 32000, windowCount: 17 },
   ],
   predictions,
+  currentScientificName: 'Aegithalos caudatus',
 };
 
 // Resolved through the (globally mocked) t() so the tests follow whatever label
@@ -317,6 +318,14 @@ describe('ReanalyzeModal', () => {
     const badges = screen.getAllByText('current');
     expect(badges).toHaveLength(1);
     expect(badges[0].closest('tr')?.textContent).toContain('Long-tailed Tit');
+  });
+
+  it('marks the current species of a detection stored under an older name', async () => {
+    reanalyzeDetection.mockResolvedValue(twoModelResult);
+    renderModal({ detection: mkDetection(7, { scientificName: 'Parus caudatus' }) });
+    await waitFor(() => expect(screen.getByText('Pied Flycatcher')).toBeInTheDocument());
+
+    expect(screen.getByText('current').closest('tr')?.textContent).toContain('Long-tailed Tit');
   });
 
   it('uses a localized name when one is available and keeps scientific name underneath', async () => {

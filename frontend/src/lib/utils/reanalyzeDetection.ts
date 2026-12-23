@@ -42,6 +42,8 @@ export interface ReanalyzeResult {
   clipDurationSec: number;
   modelsRun: ReanalyzeModelInfo[];
   predictions: ReanalyzePrediction[];
+  /** The detection's species under the name `predictions` use. */
+  currentScientificName: string;
 }
 
 /** Body of POST /api/v2/detections/:id/correct-species. */

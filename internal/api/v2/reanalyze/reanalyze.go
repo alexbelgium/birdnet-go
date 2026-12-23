@@ -34,6 +34,7 @@ import (
 	"github.com/tphakala/birdnet-go/internal/detection"
 	"github.com/tphakala/birdnet-go/internal/errors"
 	"github.com/tphakala/birdnet-go/internal/logger"
+	"github.com/tphakala/birdnet-go/internal/openfauna"
 )
 
 // errComponent is the errors.Builder component tag for everything in this
@@ -125,6 +126,9 @@ type ReanalyzeResponse struct {
 	ClipDurationSec float64               `json:"clipDurationSec"`
 	ModelsRun       []ReanalyzeModelInfo  `json:"modelsRun"`
 	Predictions     []ReanalyzePrediction `json:"predictions"`
+	// CurrentScientificName is the detection's species under the name Predictions
+	// use, which differs from the stored one for a detection saved before a rename.
+	CurrentScientificName string `json:"currentScientificName"`
 }
 
 // ReanalyzeDetection handles POST /api/v2/detections/:id/reanalyze.
@@ -321,6 +325,8 @@ func (c *Handler) ReanalyzeDetection(ctx echo.Context) error {
 		ClipDurationSec: clipDurationSec,
 		ModelsRun:       modelInfos,
 		Predictions:     predictions,
+
+		CurrentScientificName: openfauna.CanonicalName(det.Species.ScientificName),
 	})
 }
 
@@ -344,6 +350,9 @@ func addSpeciesScore(agg map[string]*speciesAggregate, rawLabel, modelID string,
 	// still merges with itself across windows and models instead of collapsing
 	// every one of them onto the "" key.
 	scientific, common := classifier.SplitSpeciesName(rawLabel)
+	// Models are trained on different taxonomies and may name one species
+	// differently. Merge on the name detections are stored under.
+	scientific = openfauna.CanonicalName(scientific)
 	key := scientific
 	if key == "" {
 		key = common

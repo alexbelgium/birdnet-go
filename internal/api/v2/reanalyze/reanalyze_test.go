@@ -277,6 +277,22 @@ func TestIsDetectionNotFoundErr_CoversAllThreeDatastoreShapes(t *testing.T) {
 	assert.False(t, isDetectionNotFoundErr(nil))
 }
 
+// TestAddSpeciesScore_MergesAnOldNameWithTheCurrentOne pins that a model trained on
+// an older taxonomy scores the same row as one that uses the current name.
+func TestAddSpeciesScore_MergesAnOldNameWithTheCurrentOne(t *testing.T) {
+	t.Parallel()
+
+	agg := make(map[string]*speciesAggregate)
+	addSpeciesScore(agg, "Streptopelia senegalensis_Laughing Dove", "BirdNET_V2.4", 0.7, 2)
+	addSpeciesScore(agg, "Spilopelia senegalensis", "Perch_V2", 0.6, 2)
+
+	require.Len(t, agg, 1)
+	a := agg["Spilopelia senegalensis"]
+	require.NotNil(t, a)
+	assert.Equal(t, "Spilopelia senegalensis", a.scientific)
+	assert.Len(t, a.byModel, 2)
+}
+
 func TestAddSpeciesScore_MergesDifferentLabelSpellingsForOneSpecies(t *testing.T) {
 	t.Parallel()
 
