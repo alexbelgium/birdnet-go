@@ -25,9 +25,9 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 	const (
 		catalogID    = "battybirdnet-belgium"
 		repo         = "alexbelgium/BattyBirdNET-Belgium"
-		modelFile    = "BattyBirdNET-Belgium-256kHz_b9_fp32.onnx"
+		modelFile    = "BattyBirdNET-Belgium-256kHz_b10_fp32.onnx"
 		modelSize    = 6487433
-		modelSHA256  = "e52c605953911699e5b55c0091926f723683df5733cf5624af63da6b008ff35b"
+		modelSHA256  = "3065da1b1c19ce96ac78ce7e206428ddd57b1a0d0f335526bb491d6e53e80696"
 		labelsSize   = 665
 		labelsSHA256 = "3cc2fe3d692c1aa63b9e5ce67ce873486ac481f1b1ebf0cd0b18f91cb3f3257f"
 		licenseURL   = "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"
@@ -47,10 +47,10 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 	assert.Equal(t, "https://huggingface.co/"+repo, entry.UpstreamURL)
 	assert.Contains(t, entry.Description, "default bat detection threshold (0.5)")
 	assert.NotContains(t, entry.Description, "0.7")
-	require.Len(t, entry.Variants, 3)
-	assert.Equal(t, "fp32-b9", entry.Variants[0].ID)
+	require.Len(t, entry.Variants, 4)
+	assert.Equal(t, "fp32-b10", entry.Variants[0].ID)
 	assert.True(t, entry.Variants[0].Default)
-	assert.Equal(t, "3.0", entry.Version)
+	assert.Equal(t, "4.0", entry.Version)
 	assert.Equal(t, []RepoDocument{{Repo: repo, Kind: "license", URL: licenseURL}}, EntryDocuments(&entry))
 
 	labelsPath := filepath.Join("testdata", belgiumTestLabelsFile)
@@ -79,9 +79,10 @@ func TestBatBelgiumCatalogEntry(t *testing.T) {
 	}, entry.Files)
 }
 
-// TestBatBelgiumOlderInstallsAreOfferedBuild9 checks that installs of build 6
-// (the unversioned model file) and build 8 are recognised and offered build 9.
-func TestBatBelgiumOlderInstallsAreOfferedBuild9(t *testing.T) {
+// TestBatBelgiumOlderInstallsAreOfferedBuild10 checks that installs of build 6
+// (the unversioned model file), build 8 and build 9 are recognised and offered
+// build 10.
+func TestBatBelgiumOlderInstallsAreOfferedBuild10(t *testing.T) {
 	t.Parallel()
 
 	entry, ok := GetCatalogEntry("battybirdnet-belgium")
@@ -92,6 +93,7 @@ func TestBatBelgiumOlderInstallsAreOfferedBuild9(t *testing.T) {
 	}{
 		{"BattyBirdNET-Belgium-256kHz_fp32.onnx", "fp32", "1.0"},
 		{"BattyBirdNET-Belgium-256kHz_b8_fp32.onnx", "fp32-b8", "2.0"},
+		{"BattyBirdNET-Belgium-256kHz_b9_fp32.onnx", "fp32-b9", "3.0"},
 	} {
 		t.Run(tc.variantID, func(t *testing.T) {
 			t.Parallel()
@@ -106,11 +108,11 @@ func TestBatBelgiumOlderInstallsAreOfferedBuild9(t *testing.T) {
 
 			next, ok := VariantUpdate(&entry, im.VariantID)
 			require.True(t, ok, "the older build is offered an update")
-			assert.Equal(t, "fp32-b9", next.ID)
-			assert.Equal(t, "3.0", VariantVersion(&entry, next.ID))
+			assert.Equal(t, "fp32-b10", next.ID)
+			assert.Equal(t, "4.0", VariantVersion(&entry, next.ID))
 		})
 	}
 
-	_, ok = VariantUpdate(&entry, "fp32-b9")
-	assert.False(t, ok, "build 9 has no update")
+	_, ok = VariantUpdate(&entry, "fp32-b10")
+	assert.False(t, ok, "build 10 has no update")
 }
