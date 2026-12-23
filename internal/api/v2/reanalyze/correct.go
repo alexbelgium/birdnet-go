@@ -3,8 +3,8 @@
 // Operator-driven correction of a detection's species. After running the
 // reanalyze endpoint and seeing what the other loaded classifiers think, the user
 // picks "this is the right one"; this endpoint changes the detection's species and
-// marks it verified='correct' in the same step. The detection keeps the model and
-// confidence of the first pick; the score of the chosen prediction goes in its notes.
+// marks it verified='correct' in the same step. The detection takes the model and
+// score of the chosen prediction; what was detected before goes in its notes.
 //
 // Persistence design — the reason this file exists rather than a datastore method:
 // the correction is written here, from the API domain package, by composing the
@@ -20,28 +20,31 @@ package reanalyze
 import (
 	"context"
 	"fmt"
-	"maps"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/labstack/echo/v4"
+	"gorm.io/gorm"
 
 	"github.com/tphakala/birdnet-go/internal/classifier"
+	"github.com/tphakala/birdnet-go/internal/datastore"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/entities"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/repository"
 	"github.com/tphakala/birdnet-go/internal/detection"
 	"github.com/tphakala/birdnet-go/internal/errors"
 	"github.com/tphakala/birdnet-go/internal/logger"
+	"github.com/tphakala/birdnet-go/internal/openfauna"
 	"github.com/tphakala/birdnet-go/internal/speciesindex"
 )
 
-// correctionNoteTimeout bounds the audit-note write. It runs on a context
-// detached from the request, so without its own deadline a stalled database
-// would hold the response open with nothing left to cancel it.
-const correctionNoteTimeout = 5 * time.Second
+// speciesCorrection is a validated correction, ready to be written.
+type speciesCorrection struct {
+	model          detection.ModelInfo // the chosen model
+	scientificName string              // as the chosen model's own detections store it
+	confidence     float64             // the chosen model's score
+	note           string              // audit entry, "" for none
+}
 
 // CorrectSpeciesRequest is the JSON body of
 // POST /api/v2/detections/:id/correct-species.
@@ -57,13 +60,12 @@ type CorrectSpeciesRequest struct {
 	ModelID string `json:"modelId"`
 
 	// Confidence is the max confidence the chosen model gave this species during
-	// reanalysis, recorded in the detection's notes. [0,1].
+	// reanalysis, which becomes the detection's confidence. [0,1].
 	Confidence float64 `json:"confidence"`
 }
 
-// CorrectSpeciesResponse describes the corrected detection. ModelID and ModelName
-// name the model whose prediction was applied; Confidence is the detection's own,
-// which a correction does not change.
+// CorrectSpeciesResponse describes the corrected detection. ModelID, ModelName and
+// Confidence are those of the applied prediction.
 type CorrectSpeciesResponse struct {
 	DetectionID    uint    `json:"detectionId"`
 	ScientificName string  `json:"scientificName"`
@@ -78,8 +80,8 @@ type CorrectSpeciesResponse struct {
 // @Summary Correct a detection's species and mark it verified
 // @Description Replaces the detection's species with the chosen prediction
 // @Description (typically from a reanalyze response) and records a 'correct'
-// @Description review. The detection keeps its model and confidence, and must be
-// @Description unlocked.
+// @Description review. The detection takes the prediction's model and confidence,
+// @Description and must be unlocked.
 // @Tags detections
 // @Accept json
 // @Produce json
@@ -182,10 +184,12 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 		commonName = req.ScientificName
 	}
 
-	if err := c.writeSpeciesCorrectionV2(ctx.Request().Context(), uint(noteID),
-		existing.Species.ScientificName, req.ScientificName,
-		speciesOffer(bn.ModelSpecies().ScientificName, req.ScientificName),
-	); err != nil {
+	if err := c.writeSpeciesCorrectionV2(ctx.Request().Context(), uint(noteID), &speciesCorrection{
+		model:          chosen.ToDetectionModelInfo(),
+		scientificName: storedSpeciesName(bn.ModelSpecies().ScientificName, resolvedID, req.ScientificName),
+		confidence:     req.Confidence,
+		note:           correctionNote(existing, req.ScientificName, commonName, &chosen, req.Confidence),
+	}); err != nil {
 		c.logFailure(ctx, "Species correction failed",
 			logger.String("detection_id", idStr),
 			logger.String("model_id", resolvedID),
@@ -201,9 +205,9 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 				"Failed to correct species: detection is locked", http.StatusConflict)
 		case errors.Is(err, repository.ErrDetectionNotFound):
 			return c.HandleError(ctx, err, "Detection not found", http.StatusNotFound)
-		case errors.Is(err, repository.ErrLabelNotFound):
+		case errors.Is(err, repository.ErrModelNotFound):
 			return c.HandleError(ctx, err,
-				"The chosen model does not know this species; cannot apply correction",
+				"The chosen model is not in the database; cannot apply correction",
 				http.StatusBadRequest)
 		default:
 			return c.HandleError(ctx, err,
@@ -218,45 +222,13 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 	// review and lock handlers do.
 	c.DetectionCache.Invalidate()
 
-	// Record what changed in the detection's notes, so the correction leaves an
-	// audit trail next to the detection rather than only in the server log.
-	//
-	// Done AFTER the write, and deliberately best-effort: the correction has
-	// already committed, so failing the request here would report a failure for
-	// something that succeeded and invite the operator to retry it. The failure
-	// is logged instead.
-	//
-	// The context is detached from the request but given its own deadline.
-	// Detaching matters because by this point the response is decided: if the
-	// client has disconnected, or hit its timeout after a slow correction, the
-	// request context is already cancelled and passing it straight through would
-	// skip the note exactly when a correction did land — when the audit trail
-	// matters most. The deadline matters because this write is synchronous, ahead
-	// of ctx.JSON, so a detached context with no bound would let a stalled
-	// database hold the response and its goroutine open indefinitely.
-	if note := correctionNote(existing, req.ScientificName, commonName, &chosen, req.Confidence); note != "" {
-		if c.Repo == nil {
-			c.LogAPIRequest(ctx, logger.LogLevelWarn, "Correction note not recorded: no detection repository",
-				logger.String("detection_id", idStr))
-		} else {
-			noteCtx, cancelNote := context.WithTimeout(
-				context.WithoutCancel(ctx.Request().Context()), correctionNoteTimeout)
-			if err := c.Repo.AddComment(noteCtx, idStr, note); err != nil {
-				c.LogAPIRequest(ctx, logger.LogLevelWarn, "Correction applied but the note could not be saved",
-					logger.String("detection_id", idStr),
-					logger.Error(err))
-			}
-			cancelNote()
-		}
-	}
-
 	c.LogAPIRequest(ctx, logger.LogLevelInfo, "Species correction applied",
 		logger.String("detection_id", idStr),
 		logger.String("model_id", resolvedID),
 		logger.String("from_species", existing.Species.ScientificName),
 		logger.String("to_species", req.ScientificName),
-		logger.Float64("confidence", existing.Confidence),
-		logger.Float64("suggested_confidence", req.Confidence))
+		logger.Float64("from_confidence", existing.Confidence),
+		logger.Float64("confidence", req.Confidence))
 
 	return ctx.JSON(http.StatusOK, CorrectSpeciesResponse{
 		DetectionID:    existing.ID,
@@ -264,30 +236,24 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 		CommonName:     commonName,
 		ModelID:        resolvedID,
 		ModelName:      chosen.Name,
-		Confidence:     existing.Confidence,
+		Confidence:     req.Confidence,
 		Verified:       string(entities.VerificationCorrect),
 	})
 }
 
 // writeSpeciesCorrectionV2 applies the correction through the v2 repositories.
 //
-// The species change is the repository's own ChangeSpecies: it records the model's
-// first pick in original_label_id, keeps the detection's model and confidence (they
-// describe that pick, and the stored alternatives belong to the same model), and
-// marks the detection reviewed, atomically and behind the lock guard. For the
-// species the detection already has it writes nothing, so the review is saved here.
+// The detection becomes one of the chosen model's: its label, model and confidence are
+// replaced together. original_label_id is cleared because every reader takes the
+// detection's model and confidence for those of the original pick, which are gone. The
+// note is what keeps that pick on record, so it is written in the same transaction.
 //
-// The detection's model may have no label for the species yet, which is precisely
-// the interesting correction. ChangeSpecies then creates it from offer.
+// The chosen model may have no label for the species yet, which is precisely the
+// interesting correction, so the label is created as the save path would.
 //
 // The repositories are constructed here because the v2only datastore's own are
 // unexported. Their constructors take a plain *gorm.DB.
-func (c *Handler) writeSpeciesCorrectionV2(
-	ctx context.Context,
-	noteID uint,
-	current, scientific string,
-	offer *repository.SpeciesOffer,
-) error {
+func (c *Handler) writeSpeciesCorrectionV2(ctx context.Context, noteID uint, correction *speciesCorrection) error {
 	if c.V2Manager == nil {
 		return fmt.Errorf("v2 schema is active but no v2 manager is wired")
 	}
@@ -301,44 +267,91 @@ func (c *Handler) writeSpeciesCorrectionV2(
 	// not collide with the legacy schema. The repositories take that as a bool.
 	useV2Prefix := c.V2Manager.TablePrefix() != ""
 	isMySQL := c.V2Manager.IsMySQL()
-	detRepo := repository.NewDetectionRepository(db, nil, useV2Prefix, isMySQL)
 
-	if err := detRepo.ChangeSpecies(ctx, noteID, scientific, offer); err != nil {
-		return fmt.Errorf("v2 species change failed: %w", err)
+	// A loaded model is registered at startup, so a miss is an error, not a row to create.
+	model := correction.model.WithDefaults()
+	aiModel, err := repository.NewModelRepository(db, nil, useV2Prefix, isMySQL).
+		GetByNameVersionVariant(ctx, model.Name, model.Version, model.Variant)
+	if err != nil {
+		return fmt.Errorf("v2 model lookup failed: %w", err)
 	}
-	if !sameSpecies(current, scientific) {
+	labelID, err := correctionLabelID(ctx, db, useV2Prefix, isMySQL, correction.scientificName, aiModel)
+	if err != nil {
+		return err
+	}
+
+	return datastore.RetryTransactionOnLock(ctx, db, "reanalyze_correct_species_v2", func(tx *gorm.DB) error {
+		detRepo := repository.NewDetectionRepository(tx, nil, useV2Prefix, isMySQL)
+		if err := detRepo.Update(ctx, noteID, map[string]any{
+			"label_id":          labelID,
+			"model_id":          aiModel.ID,
+			"confidence":        correction.confidence,
+			"original_label_id": nil,
+		}); err != nil {
+			// Update reports a lock for any update that changes no row, which on MySQL
+			// includes writing the values the row already has.
+			if !errors.Is(err, repository.ErrDetectionLocked) {
+				return fmt.Errorf("v2 detection update failed: %w", err)
+			}
+			locked, lockErr := detRepo.IsLocked(ctx, noteID)
+			if lockErr != nil {
+				return fmt.Errorf("v2 lock check failed: %w", lockErr)
+			}
+			if locked {
+				return err
+			}
+		}
+		if err := detRepo.SaveReview(ctx, &entities.DetectionReview{
+			DetectionID: noteID,
+			Verified:    entities.VerificationCorrect,
+		}); err != nil {
+			return fmt.Errorf("v2 review upsert failed: %w", err)
+		}
+		if correction.note == "" {
+			return nil
+		}
+		if err := detRepo.SaveComment(ctx, &entities.DetectionComment{DetectionID: noteID, Entry: correction.note}); err != nil {
+			return fmt.Errorf("v2 correction note failed: %w", err)
+		}
 		return nil
-	}
-	if err := detRepo.SaveReview(ctx, &entities.DetectionReview{
-		DetectionID: noteID,
-		Verified:    entities.VerificationCorrect,
-	}); err != nil {
-		return fmt.Errorf("v2 review upsert failed: %w", err)
-	}
-	return nil
+	}, nil)
 }
 
-// speciesOffer lists the loaded models that can classify a species, each with its own
-// spelling of the name, so a label ChangeSpecies creates is the one a later detection
-// by that model uses. The order is fixed because the first model names the label when
-// the detection's own model does not know the species. nameOf is
-// ModelSpecies.ScientificName.
-func speciesOffer(nameOf func(modelID, key string) (string, bool), scientificName string) *repository.SpeciesOffer {
-	key := speciesindex.CanonicalKey(strings.TrimSpace(scientificName))
-	offer := &repository.SpeciesOffer{}
-	for _, id := range slices.Sorted(maps.Keys(classifier.ModelRegistry)) {
-		if name, ok := nameOf(id, key); ok {
-			offer.Models = append(offer.Models, repository.OfferedModel{
-				Model:          classifier.DetectionModelInfoForID(id),
-				ScientificName: name,
-			})
-		}
+// correctionLabelID returns the ID of the model's label for a species, creating it with
+// the taxonomic class the save path gives labels of that model type.
+func correctionLabelID(ctx context.Context, db *gorm.DB, useV2Prefix, isMySQL bool, scientificName string, model *entities.AIModel) (uint, error) {
+	speciesType, err := repository.NewLabelTypeRepository(db, nil, useV2Prefix).GetOrCreate(ctx, entities.LabelTypeSpecies)
+	if err != nil {
+		return 0, fmt.Errorf("v2 label type lookup failed: %w", err)
 	}
-	return offer
+	var classID *uint
+	if className := model.ModelType.TaxonomicClass(); className != "" {
+		class, err := repository.NewTaxonomicClassRepository(db, nil, useV2Prefix).GetOrCreate(ctx, className)
+		if err != nil {
+			return 0, fmt.Errorf("v2 taxonomic class lookup failed: %w", err)
+		}
+		classID = &class.ID
+	}
+	label, err := repository.NewLabelRepository(db, nil, useV2Prefix, isMySQL).
+		GetOrCreate(ctx, scientificName, model.ID, speciesType.ID, classID)
+	if err != nil {
+		return 0, fmt.Errorf("v2 label lookup failed: %w", err)
+	}
+	return label.ID, nil
+}
+
+// storedSpeciesName returns the name under which the model's own detections of a species
+// are stored: the model's spelling, made canonical. nameOf is ModelSpecies.ScientificName.
+func storedSpeciesName(nameOf func(modelID, key string) (string, bool), modelID, scientificName string) string {
+	scientificName = strings.TrimSpace(scientificName)
+	if name, ok := nameOf(modelID, speciesindex.CanonicalKey(scientificName)); ok {
+		scientificName = detection.ExtractScientificName(name)
+	}
+	return openfauna.CanonicalName(scientificName)
 }
 
 // sameSpecies reports whether two scientific names stand for one species, compared
-// as ChangeSpecies does, so an older name of a species is not another species.
+// by canonical key, so an older name of a species is not another species.
 func sameSpecies(a, b string) bool {
 	return speciesindex.CanonicalKey(strings.TrimSpace(a)) == speciesindex.CanonicalKey(strings.TrimSpace(b))
 }
@@ -351,7 +364,8 @@ func speciesKnownToModel(knows func(modelID, key string) bool, modelID, scientif
 }
 
 // correctionNote renders the one-line audit entry appended to a detection's notes
-// when a correction changes something. It returns "" when nothing changed — an
+// when a correction changes something: the only record of the replaced species, model and
+// score. It returns "" when nothing changed — an
 // operator confirming the species a detection already has still records a review,
 // but adding a note saying "changed from X to X" would be noise.
 //
@@ -371,7 +385,7 @@ func correctionNote(existing *detection.Result, scientific, common string, model
 			existing.Model.Version != target.Version ||
 			existing.Model.Variant != target.Variant)
 
-	if !speciesChanged && !otherModel {
+	if !speciesChanged && !otherModel && existing.Confidence == confidence {
 		return ""
 	}
 
@@ -385,9 +399,9 @@ func correctionNote(existing *detection.Result, scientific, common string, model
 	default:
 		fmt.Fprintf(&b, "species confirmed as %s", formatSpecies(scientific, common))
 	}
-	fmt.Fprintf(&b, "; suggested by %s at %.1f%% confidence (detected", model.Name, confidence*100)
+	fmt.Fprintf(&b, "; now %s at %.1f%% confidence (was", model.Name, confidence*100)
 	if modelKnown {
-		fmt.Fprintf(&b, " by %s", formatModel(existing.Model.Name, existing.Model.Version, existing.Model.Variant))
+		fmt.Fprintf(&b, " %s", formatModel(existing.Model.Name, existing.Model.Version, existing.Model.Variant))
 	}
 	fmt.Fprintf(&b, " at %.1f%%).", existing.Confidence*100)
 	return b.String()
