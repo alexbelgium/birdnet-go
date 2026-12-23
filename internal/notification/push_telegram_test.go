@@ -12,7 +12,10 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -33,6 +36,7 @@ type telegramRequest struct {
 // telegramAPIHandler is a reusable mock for the Telegram Bot API.
 type telegramAPIHandler struct {
 	t            *testing.T
+	mu           sync.Mutex // the chats are sent to at once
 	requests     []telegramRequest
 	statusCode   int
 	responseBody string
@@ -65,6 +69,8 @@ func (h *telegramAPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			vals[key] = val
 		}
 	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	h.requests = append(h.requests, telegramRequest{path: r.URL.Path, values: vals})
 	status, response := h.statusCode, h.responseBody
 	if h.answer != nil {
@@ -106,6 +112,39 @@ func TestTelegramPhotoUsesProviderTimeout(t *testing.T) {
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	require.NoError(t, ctx.Err(), "the provider timeout must end the request, not the caller's deadline")
+}
+
+func TestTelegramPhotoStalledChatDoesNotBlockOthers(t *testing.T) {
+	t.Parallel()
+	const stalledChat, healthyChat = "-100", "-200"
+	release := make(chan struct{})
+	var healthy atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("chat_id") == stalledChat {
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+			return
+		}
+		healthy.Add(1)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+
+	p := NewShoutrrrProvider("test", true, []string{"telegram://token@telegram?chats=" + stalledChat + "," + healthyChat}, nil, time.Minute)
+	p.telegramAPIBase = server.URL
+	n := NewNotification(TypeDetection, PriorityHigh, "Title", "Body")
+	n.Metadata = map[string]any{"bg_image_url": "https://example.com/bird.jpg"}
+
+	// The dispatcher's deadline, shorter than the provider's timeout.
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	err := p.Send(ctx, n)
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Equal(t, int32(1), healthy.Load(), "the healthy chat must get its photo")
 }
 
 func TestParseTelegramShoutrrrURLs(t *testing.T) {
@@ -490,12 +529,18 @@ func photoNotification() *Notification {
 	}
 }
 
-// calls lists the requests the mock received as "method chat".
+// calls lists the requests the mock received as "method chat", by chat: the chats
+// are sent to at once, so only the order within one chat is fixed.
 func (h *telegramAPIHandler) calls() []string {
 	calls := make([]string, 0, len(h.requests))
 	for _, r := range h.requests {
 		calls = append(calls, path.Base(r.path)+" "+r.values["chat_id"])
 	}
+	slices.SortStableFunc(calls, func(a, b string) int {
+		_, chatA, _ := strings.Cut(a, " ")
+		_, chatB, _ := strings.Cut(b, " ")
+		return strings.Compare(chatA, chatB)
+	})
 	return calls
 }
 
@@ -523,7 +568,9 @@ func TestShoutrrrProvider_PhotoRefused_SendsText(t *testing.T) {
 
 	require.NoError(t, p.Send(t.Context(), photoNotification()))
 	assert.Equal(t, []string{"sendPhoto -1", "sendPhoto -2", "sendMessage -2"}, handler.calls())
-	text := handler.requests[2].values
+	i := slices.IndexFunc(handler.requests, func(r telegramRequest) bool { return path.Base(r.path) == "sendMessage" })
+	require.GreaterOrEqual(t, i, 0)
+	text := handler.requests[i].values
 	assert.Contains(t, text["text"], "Spotted Flycatcher")
 	assert.Equal(t, "HTML", text["parse_mode"])
 	assert.Equal(t, "7", text["message_thread_id"])

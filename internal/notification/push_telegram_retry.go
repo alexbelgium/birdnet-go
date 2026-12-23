@@ -28,16 +28,25 @@ type telegramRetryEntry struct {
 }
 
 // run calls every send that an earlier attempt for the same notification has not
-// settled. It returns an error to retry if there is one, otherwise the first final
-// error, so a final failure in one destination does not cancel another's retry.
+// settled, all at once: they share the dispatcher's deadline, so one stalled
+// destination must not use up the time of the others. It returns an error to retry
+// if there is one, otherwise the first final error, so a final failure in one
+// destination does not cancel another's retry.
 func (r *telegramRetryState) run(notificationID string, sends []func() error) error {
 	settled := r.take(notificationID)
-	var finalErr, retryErr error
+	errs := make([]error, len(sends))
+	var wg sync.WaitGroup
 	for i, send := range sends {
-		err, done := settled[i]
-		if !done {
-			err = send()
+		if err, done := settled[i]; done {
+			errs[i] = err
+			continue
 		}
+		wg.Go(func() { errs[i] = send() })
+	}
+	wg.Wait()
+
+	var finalErr, retryErr error
+	for i, err := range errs {
 		if isRetryableSendError(err) {
 			if retryErr == nil {
 				retryErr = err
