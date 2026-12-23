@@ -567,7 +567,8 @@
         "deviceMissingMessage": "Questi modelli sono impostati per girare sul dispositivo OpenVINO {device}, che non può essere usato su questo sistema, quindi non sono caricati: {models}. Scegli un altro dispositivo OpenVINO, oppure imposta il backend e il dispositivo OpenVINO su Automatico, in Impostazioni > Analisi > Inferenza.",
         "noDeviceMessage": "Il backend di inferenza è impostato su OpenVINO, ma questo sistema non ha alcun dispositivo OpenVINO in grado di eseguire questi modelli, quindi non sono caricati: {models}. Imposta il backend su Automatico o ONNX Runtime in Impostazioni > Analisi > Inferenza.",
         "modelUnsupportedMessage": "Questi modelli sono impostati per girare su OpenVINO, ma i loro file del modello non possono essere eseguiti su OpenVINO, quindi non sono caricati: {models}. Installa la loro variante OpenVINO dalla galleria modelli in Impostazioni > Analisi > Modelli, oppure imposta il backend e il dispositivo OpenVINO su Automatico in Impostazioni > Analisi > Inferenza.",
-        "loadFailedMessage": "OpenVINO non ha potuto caricare questi modelli su {device}, quindi non sono caricati: {models}. Il registro dell'applicazione indica l'errore di OpenVINO. Scegli un altro dispositivo OpenVINO, oppure imposta il backend e il dispositivo OpenVINO su Automatico, in Impostazioni > Analisi > Inferenza."
+        "loadFailedMessage": "OpenVINO non ha potuto caricare questi modelli su {device}, quindi non sono caricati: {models}. Il registro dell'applicazione indica l'errore di OpenVINO. Scegli un altro dispositivo OpenVINO, oppure imposta il backend e il dispositivo OpenVINO su Automatico, in Impostazioni > Analisi > Inferenza.",
+        "deviceCheckFailedMessage": "Questi modelli sono impostati per girare su OpenVINO, ma il controllo dei dispositivi OpenVINO non è riuscito o non è terminato in tempo, quindi non sono caricati: {models}. Il registro dell'applicazione indica l'errore. Riavvia BirdNET-Go per ripetere il controllo, oppure imposta il backend e il dispositivo OpenVINO su Automatico in Impostazioni > Analisi > Inferenza."
       }
     },
     "loading": "Caricamento notifiche..."
@@ -4102,7 +4103,7 @@
         "maxAgeLabel": "Età Massima",
         "maxAgeHelp": "Elimina clip audio più vecchie di questa durata. Formato: numero seguito da unità (h=ore, d=giorni, w=settimane, m=mesi). Esempi: '7d' per 7 giorni, '4w' per 4 settimane.",
         "maxUsageLabel": "Utilizzo Disco Massimo",
-        "maxUsageHelp": "Elimina clip più vecchie quando directory audio usa più di questa percentuale di spazio disco disponibile.",
+        "maxUsageHelp": "Elimina le clip più vecchie quando l'utilizzo del disco che le contiene raggiunge questa percentuale. Contano tutti i file sul disco, non solo le clip.",
         "minClipsLabel": "Clip Minime per Specie",
         "minClipsHelp": "Tieni sempre almeno queste clip per ogni specie uccello, indipendentemente da età o utilizzo disco. Aiuta a preservare registrazioni rare.",
         "keepSpectrograms": "Tieni Immagini Spettrogramma",

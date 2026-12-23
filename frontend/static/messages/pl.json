@@ -567,7 +567,8 @@
         "deviceMissingMessage": "Te modele są ustawione do działania na urządzeniu OpenVINO {device}, którego nie można użyć w tym systemie, więc nie są załadowane: {models}. Wybierz inne urządzenie OpenVINO albo ustaw backend i urządzenie OpenVINO na Automatyczny w Ustawienia > Analiza > Wnioskowanie.",
         "noDeviceMessage": "Backend wnioskowania jest ustawiony na OpenVINO, ale ten system nie ma urządzenia OpenVINO, które mogłoby uruchomić te modele, więc nie są załadowane: {models}. Ustaw backend na Automatyczny lub ONNX Runtime w Ustawienia > Analiza > Wnioskowanie.",
         "modelUnsupportedMessage": "Te modele są ustawione do działania w OpenVINO, ale ich pliki modeli nie mogą działać w OpenVINO, więc nie są załadowane: {models}. Zainstaluj ich wariant dla OpenVINO z galerii modeli w Ustawienia > Analiza > Modele albo ustaw backend i urządzenie OpenVINO na Automatyczny w Ustawienia > Analiza > Wnioskowanie.",
-        "loadFailedMessage": "OpenVINO nie mogło załadować tych modeli na urządzeniu {device}, więc nie są załadowane: {models}. Dziennik aplikacji podaje błąd OpenVINO. Wybierz inne urządzenie OpenVINO albo ustaw backend i urządzenie OpenVINO na Automatyczny w Ustawienia > Analiza > Wnioskowanie."
+        "loadFailedMessage": "OpenVINO nie mogło załadować tych modeli na urządzeniu {device}, więc nie są załadowane: {models}. Dziennik aplikacji podaje błąd OpenVINO. Wybierz inne urządzenie OpenVINO albo ustaw backend i urządzenie OpenVINO na Automatyczny w Ustawienia > Analiza > Wnioskowanie.",
+        "deviceCheckFailedMessage": "Te modele są ustawione do działania w OpenVINO, ale sprawdzanie urządzeń OpenVINO nie powiodło się lub nie zakończyło się na czas, więc nie są załadowane: {models}. Dziennik aplikacji podaje błąd. Uruchom BirdNET-Go ponownie, aby powtórzyć sprawdzanie, albo ustaw backend i urządzenie OpenVINO na Automatyczny w Ustawienia > Analiza > Wnioskowanie."
       }
     },
     "loading": "Ładowanie powiadomień..."
@@ -4102,7 +4103,7 @@
         "maxAgeLabel": "Maksymalny Wiek",
         "maxAgeHelp": "Usuń klipy audio starsze niż ten okres. Format: liczba po której następuje jednostka (h=godziny, d=dni, w=tygodnie, m=miesiące). Przykłady: '7d' dla 7 dni, '4w' dla 4 tygodni.",
         "maxUsageLabel": "Maksymalne Użycie Dysku",
-        "maxUsageHelp": "Usuń najstarsze klipy, gdy katalog audio wykorzystuje więcej niż ten procent dostępnego miejsca na dysku.",
+        "maxUsageHelp": "Usuń najstarsze klipy, gdy użycie dysku, na którym są zapisane, osiągnie ten procent. Liczą się wszystkie pliki na dysku, nie tylko klipy.",
         "minClipsLabel": "Minimalne Klipy na Gatunek",
         "minClipsHelp": "Zawsze zachowuj co najmniej tyle klipów dla każdego gatunku ptaków, niezależnie od wieku lub użycia dysku. Pomaga zachować rzadkie nagrania.",
         "keepSpectrograms": "Zachowaj Obrazy Spektrogramów",

@@ -567,7 +567,8 @@
         "deviceMissingMessage": "Disse modeller er sat til at køre på OpenVINO-enheden {device}, som ikke kan bruges på dette system, så de er ikke indlæst: {models}. Vælg en anden OpenVINO-enhed, eller sæt backend og OpenVINO-enheden til Automatisk, under Indstillinger > Analyse > Inferens.",
         "noDeviceMessage": "Inferens-backend er sat til OpenVINO, men dette system har ingen OpenVINO-enhed, der kan køre disse modeller, så de er ikke indlæst: {models}. Sæt backend til Automatisk eller ONNX Runtime under Indstillinger > Analyse > Inferens.",
         "modelUnsupportedMessage": "Disse modeller er sat til at køre på OpenVINO, men deres modelfiler kan ikke køre på OpenVINO, så de er ikke indlæst: {models}. Installer deres OpenVINO-variant fra modelgalleriet under Indstillinger > Analyse > Modeller, eller sæt backend og OpenVINO-enheden til Automatisk under Indstillinger > Analyse > Inferens.",
-        "loadFailedMessage": "OpenVINO kunne ikke indlæse disse modeller på {device}, så de er ikke indlæst: {models}. Programloggen angiver OpenVINO-fejlen. Vælg en anden OpenVINO-enhed, eller sæt backend og OpenVINO-enheden til Automatisk, under Indstillinger > Analyse > Inferens."
+        "loadFailedMessage": "OpenVINO kunne ikke indlæse disse modeller på {device}, så de er ikke indlæst: {models}. Programloggen angiver OpenVINO-fejlen. Vælg en anden OpenVINO-enhed, eller sæt backend og OpenVINO-enheden til Automatisk, under Indstillinger > Analyse > Inferens.",
+        "deviceCheckFailedMessage": "Disse modeller er sat til at køre på OpenVINO, men kontrollen af OpenVINO-enheder mislykkedes eller blev ikke færdig i tide, så de er ikke indlæst: {models}. Programloggen angiver fejlen. Genstart BirdNET-Go for at kontrollere igen, eller sæt backend og OpenVINO-enheden til Automatisk under Indstillinger > Analyse > Inferens."
       }
     },
     "loading": "Indlæser notifikationer..."
@@ -4102,7 +4103,7 @@
         "maxAgeLabel": "Maksimal alder",
         "maxAgeHelp": "Slet lydklip ældre end denne varighed. Format: tal efterfulgt af enhed (h=timer, d=dage, w=uger, m=måneder). Eksempler: '7d' for 7 dage, '4w' for 4 uger.",
         "maxUsageLabel": "Maksimalt diskforbrug",
-        "maxUsageHelp": "Slet ældste klip, når lydmappen bruger mere end denne procentdel af tilgængelig diskplads.",
+        "maxUsageHelp": "Slet de ældste klip, når forbruget på den disk, hvor de er gemt, når denne procentdel. Alle filer på disken tæller med, ikke kun klip.",
         "minClipsLabel": "Minimum klip pr. art",
         "minClipsHelp": "Behold altid mindst dette antal klip for hver fugleart, uanset alder eller diskforbrug. Hjælper med at bevare sjældne optagelser.",
         "keepSpectrograms": "Behold spektrogrambilleder",

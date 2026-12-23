@@ -567,7 +567,8 @@
         "deviceMissingMessage": "Nämä mallit on asetettu suoritettavaksi OpenVINO-laitteella {device}, jota ei voi käyttää tässä järjestelmässä, joten niitä ei ladata: {models}. Valitse toinen OpenVINO-laite tai aseta taustajärjestelmäksi ja OpenVINO-laitteeksi Automaattinen kohdassa Asetukset > Analyysi > Inferenssi.",
         "noDeviceMessage": "Inferenssin taustajärjestelmäksi on asetettu OpenVINO, mutta tässä järjestelmässä ei ole OpenVINO-laitetta, joka voisi suorittaa nämä mallit, joten niitä ei ladata: {models}. Aseta taustajärjestelmäksi Automaattinen tai ONNX Runtime kohdassa Asetukset > Analyysi > Inferenssi.",
         "modelUnsupportedMessage": "Nämä mallit on asetettu suoritettavaksi OpenVINO:ssa, mutta niiden mallitiedostot eivät toimi OpenVINO:ssa, joten niitä ei ladata: {models}. Asenna niiden OpenVINO-versio malligalleriasta kohdassa Asetukset > Analyysi > Mallit tai aseta taustajärjestelmäksi ja OpenVINO-laitteeksi Automaattinen kohdassa Asetukset > Analyysi > Inferenssi.",
-        "loadFailedMessage": "OpenVINO ei voinut ladata näitä malleja laitteelle {device}, joten niitä ei ladata: {models}. Sovelluksen loki kertoo OpenVINO:n virheen. Valitse toinen OpenVINO-laite tai aseta taustajärjestelmäksi ja OpenVINO-laitteeksi Automaattinen kohdassa Asetukset > Analyysi > Inferenssi."
+        "loadFailedMessage": "OpenVINO ei voinut ladata näitä malleja laitteelle {device}, joten niitä ei ladata: {models}. Sovelluksen loki kertoo OpenVINO:n virheen. Valitse toinen OpenVINO-laite tai aseta taustajärjestelmäksi ja OpenVINO-laitteeksi Automaattinen kohdassa Asetukset > Analyysi > Inferenssi.",
+        "deviceCheckFailedMessage": "Nämä mallit on asetettu suoritettavaksi OpenVINO:ssa, mutta OpenVINO-laitteiden tarkistus epäonnistui tai ei valmistunut ajoissa, joten niitä ei ladata: {models}. Sovelluksen loki kertoo virheen. Käynnistä BirdNET-Go uudelleen, jotta laitteet tarkistetaan uudestaan, tai aseta taustajärjestelmäksi ja OpenVINO-laitteeksi Automaattinen kohdassa Asetukset > Analyysi > Inferenssi."
       }
     },
     "loading": "Ladataan ilmoituksia..."
@@ -4102,7 +4103,7 @@
         "maxAgeLabel": "Enimmäisikä",
         "maxAgeHelp": "Poista tätä vanhemmat äänileikkeet. Muoto: numero ja yksikkö (h=tunnit, d=päivät, w=viikot, m=kuukaudet). Esimerkkejä: '7d' 7 päivälle, '4w' 4 viikolle.",
         "maxUsageLabel": "Levyn enimmäiskäyttö",
-        "maxUsageHelp": "Poista vanhimmat leikkeet, kun äänihakemisto käyttää enemmän kuin tämän prosenttiosuuden käytettävissä olevasta levytilasta.",
+        "maxUsageHelp": "Poista vanhimmat leikkeet, kun leikkeet sisältävän levyn käyttö saavuttaa tämän prosenttiosuuden. Kaikki levyn tiedostot lasketaan mukaan, ei vain leikkeitä.",
         "minClipsLabel": "Vähimmäisleikkeet lajia kohden",
         "minClipsHelp": "Säilytä aina vähintään tämä määrä leikkeitä jokaiselle lintulajille iästä tai levyn käytöstä riippumatta. Auttaa säilyttämään harvinaisia tallenteita.",
         "keepSpectrograms": "Säilytä spektrogrammikuvat",

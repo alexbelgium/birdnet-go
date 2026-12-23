@@ -567,7 +567,8 @@
         "deviceMissingMessage": "Šie modeļi ir iestatīti darbam uz OpenVINO ierīces {device}, kuru šajā sistēmā nevar izmantot, tāpēc tie nav ielādēti: {models}. Izvēlieties citu OpenVINO ierīci vai iestatiet aizmuguri un OpenVINO ierīci uz Automātiski sadaļā Iestatījumi > Analīze > Secinājumi.",
         "noDeviceMessage": "Secināšanas aizmugure ir iestatīta uz OpenVINO, bet šajā sistēmā nav OpenVINO ierīces, kas varētu darbināt šos modeļus, tāpēc tie nav ielādēti: {models}. Iestatiet aizmuguri uz Automātiski vai ONNX Runtime sadaļā Iestatījumi > Analīze > Secinājumi.",
         "modelUnsupportedMessage": "Šie modeļi ir iestatīti darbam ar OpenVINO, bet to modeļu faili nevar darboties ar OpenVINO, tāpēc tie nav ielādēti: {models}. Instalējiet to OpenVINO variantu no modeļu galerijas sadaļā Iestatījumi > Analīze > Modeļi vai iestatiet aizmuguri un OpenVINO ierīci uz Automātiski sadaļā Iestatījumi > Analīze > Secinājumi.",
-        "loadFailedMessage": "OpenVINO nevarēja ielādēt šos modeļus ierīcē {device}, tāpēc tie nav ielādēti: {models}. Lietotnes žurnālā ir norādīta OpenVINO kļūda. Izvēlieties citu OpenVINO ierīci vai iestatiet aizmuguri un OpenVINO ierīci uz Automātiski sadaļā Iestatījumi > Analīze > Secinājumi."
+        "loadFailedMessage": "OpenVINO nevarēja ielādēt šos modeļus ierīcē {device}, tāpēc tie nav ielādēti: {models}. Lietotnes žurnālā ir norādīta OpenVINO kļūda. Izvēlieties citu OpenVINO ierīci vai iestatiet aizmuguri un OpenVINO ierīci uz Automātiski sadaļā Iestatījumi > Analīze > Secinājumi.",
+        "deviceCheckFailedMessage": "Šie modeļi ir iestatīti darbam ar OpenVINO, bet OpenVINO ierīču pārbaude neizdevās vai netika pabeigta laikā, tāpēc tie nav ielādēti: {models}. Lietotnes žurnālā ir norādīta kļūda. Restartējiet BirdNET-Go, lai atkārtotu pārbaudi, vai iestatiet aizmugursistēmu un OpenVINO ierīci uz Automātiski sadaļā Iestatījumi > Analīze > Secinājumi."
       }
     },
     "loading": "Ielādē paziņojumus..."
@@ -4102,7 +4103,7 @@
         "maxAgeLabel": "Maksimālais vecums",
         "maxAgeHelp": "Dzēst audio klipus, kas vecāki par šo ilgumu. Formāts: skaitlis, kam seko vienība (h=stundas, d=dienas, w=nedēļas, m=mēneši). Piemēri: '7d' - 7 dienas, '4w' - 4 nedēļas.",
         "maxUsageLabel": "Maksimālais diska lietojums",
-        "maxUsageHelp": "Dzēst vecākos klipus, kad audio direktorija izmanto vairāk nekā šo procentuālo daļu no pieejamās diska vietas.",
+        "maxUsageHelp": "Dzēst vecākos klipus, kad tā diska lietojums, kurā tie glabājas, sasniedz šo procentuālo daļu. Tiek ņemti vērā visi diskā esošie faili, ne tikai klipi.",
         "minClipsLabel": "Minimālais klipu skaits pa sugām",
         "minClipsHelp": "Vienmēr saglabāt vismaz šādu klipu skaitu katrai putnu sugai neatkarīgi no vecuma vai diska lietojuma. Palīdz saglabāt retus ierakstus.",
         "keepSpectrograms": "Saglabāt spektrogrammu attēlus",
