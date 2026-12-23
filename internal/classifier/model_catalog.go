@@ -677,6 +677,7 @@ var EmbeddedCatalog = []CatalogEntry{
 		batFileChecksums{"7ee3936621d180b9fe42f3732703339662b154135ce205f711797bca7daa44ea", 131827, "ff4a3f9a351f202c8712c807c6bb8b29df0b1c75ddab48e543ec76a88a42715c", 966}),
 	batCatalogEntry("battybirdnet-bavaria-high", "BattyBirdNET Bavaria (High)", "Bavaria", 24, "Bavaria", true,
 		batFileChecksums{"3d1d5bc174ed70bfc22a53439fe468a2a4aa317b755600d1e193cefbae307a30", 99026, "26bc12ecf6c5ca9ce8837cd1bebe6e1cb2ce95f0261355a827383c85a0dd9d96", 904}),
+	batBelgiumCatalogEntry(),
 	batCatalogEntry("battybirdnet-eu", "BattyBirdNET EU", "Europe", 30, "EU", false,
 		batFileChecksums{"f316073482ab95f48d65ca76e8b2aaa572019b3d286ab07a68ba57cea52d12f7", 123626, "9ad705d4bcd93040929a059854df968acebefee9f7513e97a558871c3997e65e", 1081}),
 	batCatalogEntry("battybirdnet-scotland", "BattyBirdNET Scotland", "Scotland", 11, "Scotland", false,
