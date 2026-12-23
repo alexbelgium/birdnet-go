@@ -74,11 +74,11 @@
     variant="default"
     size="md"
     title={t('detections.detail.review.rerunUnlikelyHelp')}
-    aria-describedby={unavailable ? statusId : undefined}
+    aria-describedby={blocked ? statusId : undefined}
     aria-disabled={unavailable ? 'true' : undefined}
     aria-busy={running ? 'true' : undefined}
     onclick={rerun}
   >
-    {t('detections.detail.review.rerunUnlikely')}
+    {running ? t('common.status.processing') : t('detections.detail.review.rerunUnlikely')}
   </Button>
 {/if}

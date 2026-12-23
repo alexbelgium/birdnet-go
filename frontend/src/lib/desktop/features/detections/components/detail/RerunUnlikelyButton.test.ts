@@ -77,6 +77,24 @@ describe('RerunUnlikelyButton', () => {
     );
   });
 
+  it('says that the filter is running until the answer arrives', async () => {
+    let answer = (_value: unknown) => {};
+    vi.spyOn(api, 'post').mockReturnValue(new Promise(resolve => (answer = resolve)));
+    renderReview(bat);
+    await fireEvent.click(screen.getByRole('button', { name: buttonLabel }));
+
+    const running = screen.getByRole('button', { name: 'common.status.processing' });
+    expect(running).toHaveAttribute('aria-disabled', 'true');
+    expect(running).toHaveAttribute('aria-busy', 'true');
+    answer({
+      outcome: 'unchanged',
+      unlikely: true,
+      ultrasonicCV: 0.05,
+      ultrasonicCVThreshold: 0.15,
+    });
+    expect(await screen.findByRole('button', { name: buttonLabel })).toBeInTheDocument();
+  });
+
   it('reloads even when the verdict changed nothing', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({
       outcome: 'unchanged',
