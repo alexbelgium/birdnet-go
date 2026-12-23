@@ -1,9 +1,9 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
   import { settingsStore, settingsActions } from '$lib/stores/settings';
-  import Checkbox from '$lib/desktop/components/forms/Checkbox.svelte';
   import type { CatalogEntry } from '$lib/types/models';
   import Button from '$lib/desktop/components/ui/Button.svelte';
+  import ToggleField from '$lib/desktop/components/forms/ToggleField.svelte';
   import NumberField from '$lib/desktop/components/forms/NumberField.svelte';
 
   interface Props {
@@ -47,12 +47,13 @@
   }
 </script>
 
-<Checkbox
-  checked={threshold > 0}
+<ToggleField
+  className="md:col-span-2"
+  value={threshold > 0}
   label={`BatDetect2: ${t('analysis.thresholds.customSwitch')}`}
   disabled={store.isLoading || store.isSaving}
-  helpText={t('analysis.detection.batThresholdOverride.helpText')}
-  onchange={enabled => updateThreshold(enabled ? Math.max(minimumThreshold, sharedThreshold) : 0)}
+  description={t('analysis.detection.batThresholdOverride.helpText')}
+  onUpdate={(enabled: boolean) => updateThreshold(enabled ? Math.max(minimumThreshold, sharedThreshold) : 0)}
 />
 <NumberField
   label={`BatDetect2: ${t('settings.main.fields.threshold.label')}`}
@@ -62,7 +63,6 @@
   max={0.99}
   step={0.01}
   disabled={store.isLoading || store.isSaving || threshold === 0}
-  helpText={t('analysis.detection.batThresholdOverride.helpText')}
 />
 {#if showBatSpot}
   <NumberField

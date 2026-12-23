@@ -1796,7 +1796,7 @@ var buildClipPathFallbackFired atomic.Bool
 // buildClipPath constructs a clip file path with optional duration suffix.
 // When durationSeconds is 0, the duration suffix is omitted.
 func (p *Processor) buildClipPath(settings *conf.Settings, scientificName string, confidence float32, durationSeconds int, t time.Time) string {
-	formattedName := strings.ToLower(strings.ReplaceAll(scientificName, " ", "_"))
+	formattedName := clipNameReplacer.Replace(strings.ToLower(scientificName))
 	formattedConfidence := fmt.Sprintf("%.0fp", confidence*100)
 	timestamp := t.Format("20060102T150405Z")
 	year := t.Format("2006")
