@@ -269,7 +269,8 @@ func (ds *Datastore) topCandidates(db *gorm.DB, labelIDs []uint, limit int) ([]d
 	for _, id := range labelIDs {
 		var rows []datastore.SpeciesRecordingCandidate
 		err := db.Table(prefix+"detections d").
-			Select("d.id, d.confidence, d.clip_name, CASE WHEN k.detection_id IS NULL THEN 0 ELSE 1 END AS locked").
+			Select("d.id, d.confidence, d.clip_name, CASE WHEN k.detection_id IS NULL THEN 0 ELSE 1 END AS locked, m.model_type").
+			Joins(fmt.Sprintf("LEFT JOIN %sai_models m ON m.id = d.model_id", prefix)).
 			Joins(fmt.Sprintf("LEFT JOIN %sdetection_reviews r ON r.detection_id = d.id", prefix)).
 			Joins(fmt.Sprintf("LEFT JOIN %sdetection_locks k ON k.detection_id = d.id", prefix)).
 			Where("d.label_id = ? AND d.clip_name IS NOT NULL AND d.clip_name <> ''", id).
@@ -323,8 +324,9 @@ func (ds *Datastore) SpeciesWorkspaceCandidates(ctx context.Context, names []str
 		var locked []lockedRow
 		// CROSS JOIN pins SQLite's join order to the small locks table; otherwise the
 		// planner walks every clip row of the species through the partial index.
-		if err := db.Table(prefix+"detection_locks k").Select("d.id, d.label_id, d.confidence, d.clip_name, 1 AS locked").
+		if err := db.Table(prefix+"detection_locks k").Select("d.id, d.label_id, d.confidence, d.clip_name, 1 AS locked, m.model_type").
 			Joins(fmt.Sprintf("CROSS JOIN %sdetections d ON d.id = k.detection_id", prefix)).
+			Joins(fmt.Sprintf("LEFT JOIN %sai_models m ON m.id = d.model_id", prefix)).
 			Joins(fmt.Sprintf("LEFT JOIN %sdetection_reviews r ON r.detection_id = d.id", prefix)).
 			Where("d.label_id IN ? AND d.clip_name IS NOT NULL AND d.clip_name <> ''", allIDs).
 			Where("r.verified IS NULL OR r.verified != ?", string(entities.VerificationFalsePositive)).

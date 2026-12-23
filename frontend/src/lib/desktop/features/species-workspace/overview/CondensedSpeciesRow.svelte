@@ -116,7 +116,7 @@
     {@const label = membershipLabel(column, kind, member)}
     <span
       class="inline-flex size-5 items-center justify-center {member
-        ? 'text-[var(--color-primary)] opacity-100'
+        ? 'text-[var(--text-primary)] opacity-100'
         : 'text-[var(--color-base-content)] opacity-30'}"
       data-column={column.id}
       data-membership-state={member ? 'active' : 'inactive'}
@@ -138,7 +138,7 @@
   <div class="flex min-w-0 items-center gap-1" data-testid="condensed-primary">
     <a
       href={`/ui/analytics/species-workspace?species=${encodeURIComponent(row.scientificName)}`}
-      class="flex min-w-0 grow items-center gap-2 hover:text-[var(--color-primary)]"
+      class="flex min-w-0 grow items-center gap-2 hover:text-[var(--text-primary)]"
       onclick={openSpecies}
       title={row.displayName}
     >
@@ -179,8 +179,10 @@
             {@const confidence = formatPercent(stat.maxConfidence)}
             <span
               title={valueLabel(confidenceColumn, confidence)}
-              aria-label={valueLabel(confidenceColumn, confidence)}>{confidence}</span
+              aria-label={valueLabel(confidenceColumn, confidence)}
             >
+              {confidence}
+            </span>
           {:else}
             <span title={t('speciesWorkspace.best.unavailableHint')}>—</span>
           {/if}
@@ -254,9 +256,9 @@
             <MapPin class="size-3.5 opacity-60" aria-hidden="true" />
             {#if data.status.range !== 'ready'}
               {#if data.status.range === 'error'}
-                <span aria-label={valueLabel(column, t('speciesWorkspace.states.notAvailable'))}
-                  >—</span
-                >
+                <span aria-label={valueLabel(column, t('speciesWorkspace.states.notAvailable'))}>
+                  —
+                </span>
               {:else}
                 {@render skeleton()}
               {/if}
@@ -274,9 +276,9 @@
             <ShieldCheck class="size-3.5 opacity-60" aria-hidden="true" />
             {#if data.status.stats !== 'ready'}
               {#if data.status.stats === 'error'}
-                <span aria-label={valueLabel(column, t('speciesWorkspace.states.notAvailable'))}
-                  >—</span
-                >
+                <span aria-label={valueLabel(column, t('speciesWorkspace.states.notAvailable'))}>
+                  —
+                </span>
               {:else}
                 {@render skeleton()}
               {/if}

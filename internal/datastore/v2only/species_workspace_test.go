@@ -121,6 +121,8 @@ func TestSpeciesWorkspace_V2(t *testing.T) {
 		assert.Equal(t, c, tm[0].ID)
 		assert.True(t, tm[0].Locked)
 		assert.Equal(t, a, tm[1].ID)
+		assert.Equal(t, string(entities.ModelTypeBird), tm[0].ModelType)
+		assert.Equal(t, string(entities.ModelTypeBird), tm[1].ModelType)
 		require.Len(t, got["Motacilla alba"], 1, "a prefix-sharing species is not merged")
 		assert.Empty(t, got["Nobody"])
 	})

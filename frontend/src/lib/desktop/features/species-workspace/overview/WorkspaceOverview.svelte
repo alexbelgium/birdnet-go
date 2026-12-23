@@ -278,7 +278,7 @@
       <ColumnEditor {layout} onChange={next => layoutStore.save(next)} />
     {/if}
     {#if layoutStore.saveError}
-      <p role="alert" class="text-sm text-[var(--color-error)]">
+      <p role="alert" class="text-sm text-[var(--text-error)]">
         {t('speciesWorkspace.edit.saveFailed')}
       </p>
     {/if}

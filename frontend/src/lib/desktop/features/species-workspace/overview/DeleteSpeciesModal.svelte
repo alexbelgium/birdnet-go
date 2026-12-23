@@ -151,7 +151,7 @@
     {#if phase === 'done'}
       <p role="status">{t('speciesWorkspace.delete.done')}</p>
     {:else if phase === 'error' || phase === 'loadError'}
-      <p role="alert" class="text-[var(--color-error)]">{errorMessage}</p>
+      <p role="alert" class="text-[var(--text-error)]">{errorMessage}</p>
     {/if}
   </div>
 

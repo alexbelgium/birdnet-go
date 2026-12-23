@@ -33,6 +33,7 @@ type WorkspaceBestRecording struct {
 	ID         uint    `json:"id"`
 	Confidence float64 `json:"confidence"`
 	Locked     bool    `json:"locked"`
+	ModelType  string  `json:"modelType,omitempty"` // drives the spectrogram's frequency range
 }
 
 // WorkspaceRecordingResponse is a detection with its model name. The embedded
@@ -122,7 +123,7 @@ func (c *Handler) firstAvailable(candidates []datastore.SpeciesRecordingCandidat
 			return nil, false, err
 		}
 		if available {
-			return &WorkspaceBestRecording{ID: cand.ID, Confidence: cand.Confidence, Locked: cand.Locked}, true, nil
+			return &WorkspaceBestRecording{ID: cand.ID, Confidence: cand.Confidence, Locked: cand.Locked, ModelType: cand.ModelType}, true, nil
 		}
 	}
 	return nil, false, nil

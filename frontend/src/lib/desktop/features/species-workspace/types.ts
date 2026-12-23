@@ -28,6 +28,8 @@ export interface BestRecording {
   id: number;
   confidence: number;
   locked: boolean;
+  /** Type of the detecting model; selects the player's frequency axis. */
+  modelType?: string;
 }
 
 export type WorkspaceSort = 'confidence_desc' | 'confidence_asc' | 'date_desc' | 'date_asc';

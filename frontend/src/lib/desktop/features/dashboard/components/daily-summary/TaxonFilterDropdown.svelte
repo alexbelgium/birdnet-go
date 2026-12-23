@@ -117,7 +117,7 @@
               {counts[option.value]}
             </span>
             {#if selected}
-              <Check class="size-4 text-[var(--color-primary)]" />
+              <Check class="size-4 text-[var(--text-primary)]" />
             {:else}
               <span class="size-4 shrink-0"></span>
             {/if}

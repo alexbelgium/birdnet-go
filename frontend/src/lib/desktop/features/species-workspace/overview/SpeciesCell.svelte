@@ -67,7 +67,7 @@
 {#if column === 'species'}
   <a
     href={`/ui/analytics/species-workspace?species=${encodeURIComponent(row.scientificName)}`}
-    class="flex min-w-0 items-center gap-3 hover:text-[var(--color-primary)]"
+    class="flex min-w-0 items-center gap-3 hover:text-[var(--text-primary)]"
     onclick={openSpecies}
   >
     <SpeciesThumbnail

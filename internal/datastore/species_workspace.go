@@ -46,6 +46,7 @@ type SpeciesRecordingCandidate struct {
 	Confidence float64
 	ClipName   string
 	Locked     bool
+	ModelType  string // type of the detecting model, e.g. "bat"
 }
 
 // SpeciesRecordingQuery selects one page of a species' recordings.

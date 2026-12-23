@@ -14,7 +14,7 @@
     formatDetectionCount,
   } from '../../utils/dailySummaryStats';
   import { getSpeciesBadgeColor, getSpeciesInitials } from '../../utils/speciesBadge';
-  import { resolveNoveltyCategory, noveltyCategoryColorVar } from '../../utils/noveltyCategory';
+  import { resolveNoveltyCategory, noveltyCategoryTextColor } from '../../utils/noveltyCategory';
   import { computeAxisTicks, tickPositionCss } from '../../utils/hourAxis';
   import { Star, CalendarDays, Leaf, ChevronUp, ChevronDown } from '@lucide/svelte';
   import HourlyMiniChart, { BAR_STRIDE } from './HourlyMiniChart.svelte';
@@ -312,7 +312,7 @@
             {#if novelty === 'lifetime'}
               <span
                 class="col-novelty-badge"
-                style:color={noveltyCategoryColorVar('lifetime')}
+                style:color={noveltyCategoryTextColor('lifetime')}
                 title={`New species (first seen ${item.days_since_first_seen ?? 0} day${(item.days_since_first_seen ?? 0) === 1 ? '' : 's'} ago)`}
               >
                 <Star class="size-3 fill-current" />
@@ -320,7 +320,7 @@
             {:else if novelty === 'year'}
               <span
                 class="col-novelty-badge"
-                style:color={noveltyCategoryColorVar('year')}
+                style:color={noveltyCategoryTextColor('year')}
                 title={`First time this year (${item.days_this_year ?? 0} day${(item.days_this_year ?? 0) === 1 ? '' : 's'} ago)`}
               >
                 <CalendarDays class="size-3" />
@@ -328,7 +328,7 @@
             {:else if novelty === 'season'}
               <span
                 class="col-novelty-badge"
-                style:color={noveltyCategoryColorVar('season')}
+                style:color={noveltyCategoryTextColor('season')}
                 title={`First time this ${item.current_season || 'season'} (${item.days_this_season ?? 0} day${(item.days_this_season ?? 0) === 1 ? '' : 's'} ago)`}
               >
                 <Leaf class="size-3" />
@@ -348,7 +348,7 @@
         <!-- Max confidence, color-coded -->
         <span
           class="col-conf text-xs tabular-nums font-semibold"
-          style:color={computeConfidenceColor(pct)}
+          style:--conf-color={computeConfidenceColor(pct)}
         >
           {pct}%
         </span>
@@ -693,6 +693,12 @@
   .col-chart {
     text-align: right;
     justify-self: end;
+  }
+
+  .col-conf {
+    /* The hue shows the confidence; half base text colour keeps it readable in
+       both themes. */
+    color: color-mix(in srgb, var(--conf-color), var(--color-base-content));
   }
 
   .col-chart {

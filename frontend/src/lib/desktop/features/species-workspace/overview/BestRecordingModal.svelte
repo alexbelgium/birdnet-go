@@ -28,19 +28,20 @@
     <div class="space-y-3">
       <p class="flex items-center gap-2 text-sm">
         {#if recording.locked}
-          <span class="badge badge-sm gap-1"
-            ><Lock class="size-3" />{t('speciesWorkspace.best.locked')}</span
-          >
+          <span class="badge badge-sm gap-1">
+            <Lock class="size-3" />{t('speciesWorkspace.best.locked')}
+          </span>
         {/if}
-        <span
-          >{t('speciesWorkspace.best.confidence', {
+        <span>
+          {t('speciesWorkspace.best.confidence', {
             value: formatPercent(recording.confidence),
-          })}</span
-        >
+          })}
+        </span>
       </p>
       <AudioPlayer
         audioUrl={buildAppUrl(`/api/v2/audio/${recording.id}`)}
         detectionId={String(recording.id)}
+        modelType={recording.modelType}
         showSpectrogram={true}
         spectrogramSize="lg"
         responsive={true}

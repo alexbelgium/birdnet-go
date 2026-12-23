@@ -92,9 +92,9 @@
             <span>
               {t(`speciesWorkspace.actions.toggle.${kind}`, { species: row.displayName })}
             </span>
-            {#if member}<span class="badge badge-primary badge-xs"
-                >{t('speciesWorkspace.membership.yes')}</span
-              >{/if}
+            {#if member}<span class="badge badge-primary badge-xs">
+                {t('speciesWorkspace.membership.yes')}
+              </span>{/if}
           </button>
         </li>
       {/each}
@@ -112,7 +112,7 @@
         <button
           type="button"
           role="menuitem"
-          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-[var(--color-error)] hover:bg-[var(--color-base-200)]"
+          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-[var(--text-error)] hover:bg-[var(--color-base-200)]"
           onclick={() => {
             open = false;
             onDelete(row);

@@ -325,6 +325,7 @@
         <AudioPlayer
           audioUrl={buildAppUrl(`/api/v2/audio/${best.id}`)}
           detectionId={String(best.id)}
+          modelType={best.modelType}
           showSpectrogram={true}
           spectrogramSize="lg"
           responsive={true}
@@ -479,7 +480,7 @@
           <thead>
             <tr>
               {#if selecting}
-                <th class="w-10">
+                <th scope="col" class="w-10">
                   <Checkbox
                     checked={allSelected}
                     indeterminate={!allSelected && pageIds.some(id => selected.has(id))}
@@ -490,7 +491,7 @@
                   </Checkbox>
                 </th>
               {/if}
-              <th aria-sort={ariaSort('date')}>
+              <th scope="col" aria-sort={ariaSort('date')}>
                 <button type="button" class="font-semibold" onclick={() => setSort('date')}>
                   {t('speciesWorkspace.table.dateTime')}
                   {#if view.sort.startsWith('date')}<span aria-hidden="true">
@@ -498,9 +499,9 @@
                     </span>{/if}
                 </button>
               </th>
-              <th>{t('speciesWorkspace.table.weather')}</th>
-              <th>{t('speciesWorkspace.table.source')}</th>
-              <th aria-sort={ariaSort('confidence')}>
+              <th scope="col">{t('speciesWorkspace.table.weather')}</th>
+              <th scope="col">{t('speciesWorkspace.table.source')}</th>
+              <th scope="col" aria-sort={ariaSort('confidence')}>
                 <button type="button" class="font-semibold" onclick={() => setSort('confidence')}>
                   {t('speciesWorkspace.table.confidence')}
                   {#if view.sort.startsWith('confidence')}<span aria-hidden="true">
@@ -508,10 +509,12 @@
                     </span>{/if}
                 </button>
               </th>
-              <th>{t('speciesWorkspace.table.model')}</th>
-              <th>{t('speciesWorkspace.table.status')}</th>
-              <th>{t('speciesWorkspace.table.recording')}</th>
-              <th><span class="sr-only">{t('speciesWorkspace.table.actions')}</span></th>
+              <th scope="col">{t('speciesWorkspace.table.model')}</th>
+              <th scope="col">{t('speciesWorkspace.table.status')}</th>
+              <th scope="col">{t('speciesWorkspace.table.recording')}</th>
+              <th scope="col">
+                <span class="sr-only">{t('speciesWorkspace.table.actions')}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
