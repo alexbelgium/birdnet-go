@@ -172,6 +172,22 @@ func TestSpeciesWorkspace_V2(t *testing.T) {
 
 // TestSpeciesWorkspaceDeleteChunk_RollsBack checks that a query failing after the
 // DELETE restores the detections, whose clip names would otherwise be lost.
+func TestSpeciesWorkspaceDeleteChunk_ReturnsKeptSpectrogram(t *testing.T) {
+	t.Parallel()
+	ds, cleanup := setupTestDatastore(t)
+	defer cleanup()
+	id := seedWorkspaceDetection(t, ds, "Turdus merula", 0, time.Now(), 0.7, "a.wav")
+	// What retention leaves when it removes the audio and keeps the spectrogram.
+	require.NoError(t, ds.manager.DB().Model(&entities.Detection{}).Where("id = ?", id).
+		Updates(map[string]any{"clip_name": nil, "spectrogram_clip_name": "a.wav"}).Error)
+
+	chunk, err := ds.SpeciesWorkspaceDeleteChunk(t.Context(), "Turdus merula", 10)
+
+	require.NoError(t, err)
+	require.Len(t, chunk.Deleted, 1)
+	assert.Equal(t, "a.wav", chunk.Deleted[0].ClipName, "the spectrogram file must be cleaned up")
+}
+
 func TestSpeciesWorkspaceDeleteChunk_RollsBack(t *testing.T) {
 	t.Parallel()
 	ds, cleanup := setupTestDatastore(t)

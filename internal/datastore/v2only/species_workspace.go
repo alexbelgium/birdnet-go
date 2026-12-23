@@ -405,11 +405,12 @@ func (ds *Datastore) SpeciesWorkspaceDeleteChunk(ctx context.Context, scientific
 	}
 	lockFree := fmt.Sprintf("NOT EXISTS (SELECT 1 FROM %sdetection_locks k WHERE k.detection_id = d.id)", prefix)
 	type pickedRow struct {
-		ID       uint
-		ClipName *string
+		ID                  uint
+		ClipName            *string
+		SpectrogramClipName *string
 	}
 	var picked []pickedRow
-	if err := db.Table(prefix+"detections d").Select("d.id, d.clip_name").
+	if err := db.Table(prefix+"detections d").Select("d.id, d.clip_name, d.spectrogram_clip_name").
 		Where("d.label_id IN ?", labelIDs).Where(lockFree).Limit(limit).Scan(&picked).Error; err != nil {
 		return chunk, wsError(err, "select_chunk")
 	}
@@ -452,6 +453,10 @@ func (ds *Datastore) SpeciesWorkspaceDeleteChunk(ctx context.Context, scientific
 				d := datastore.DeletedDetection{ID: p.ID}
 				if p.ClipName != nil {
 					d.ClipName = strings.TrimSpace(*p.ClipName)
+				}
+				// Retention may have removed the audio and kept the spectrogram.
+				if d.ClipName == "" && p.SpectrogramClipName != nil {
+					d.ClipName = strings.TrimSpace(*p.SpectrogramClipName)
 				}
 				chunk.Deleted = append(chunk.Deleted, d)
 			}
