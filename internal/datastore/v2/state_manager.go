@@ -614,6 +614,10 @@ func (m *StateManager) SetPhaseWithProgress(phase entities.MigrationPhase, phase
 
 // reportStateTransitionError reports a migration state transition failure to Sentry.
 func reportStateTransitionError(from, to string, err error) {
+	// A lost database connection is an environment problem, not a state defect.
+	if errors.IsConnectivityError(err) {
+		return
+	}
 	sentry.WithScope(func(scope *sentry.Scope) {
 		scope.SetTag("component", "migration-state")
 		scope.SetTag("transition", from+"->"+to)
@@ -727,26 +731,19 @@ func (m *StateManager) ShouldReadFromV2() (bool, error) {
 	}
 }
 
-// GetProgress returns the current migration progress.
-func (m *StateManager) GetProgress() (migratedRecords, totalRecords int64, lastMigratedID uint, err error) {
-	state, err := m.GetState()
-	if err != nil {
-		return 0, 0, 0, err
-	}
-	return state.MigratedRecords, state.TotalRecords, state.LastMigratedID, nil
-}
-
 // ============================================================================
 // Dirty ID Tracking
 // ============================================================================
-// These methods track detection IDs the migration worker failed to write to V2.
+// These methods track detection IDs the migration worker has to go through again:
+// those it failed to write to V2, and the one an interrupted final drain ended at.
 // Unlike in-memory tracking, these persist across restarts.
 // A marker belongs to one migration run: StartMigration and Rollback clear the
 // set in their own transaction, and the cancel handler clears it after Cancel.
 // StateManager.Cancel itself leaves it alone.
 
-// AddDirtyID records a detection ID that failed to write to V2.
-// The migration worker calls it when copying a record to V2 fails.
+// AddDirtyID records a detection ID the migration worker has to go through again.
+// The worker calls it when copying a record to V2 fails, and for the record an
+// interrupted final drain ended at, which may be in V2 already.
 func (m *StateManager) AddDirtyID(detectionID uint) error {
 	dirty := entities.MigrationDirtyID{DetectionID: detectionID}
 	// Use ON CONFLICT IGNORE semantics - if already dirty, that's fine

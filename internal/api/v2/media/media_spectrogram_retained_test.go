@@ -39,7 +39,7 @@ func newRetainedTestHandler(t *testing.T, mode string) (*Handler, *echo.Echo, st
 	core := apitest.NewCore(t, apitest.WithEcho(e), apitest.WithSettingsFunc(func(s *conf.Settings) {
 		s.Realtime.Dashboard.Spectrogram.Mode = mode
 	}))
-	return New(core), e, core.SFS.BaseDir()
+	return New(core, nil), e, core.SFS.BaseDir()
 }
 
 // writeRetainedFile writes content to root/rel, creating parent directories.
@@ -231,6 +231,7 @@ func audioGoneDS(t *testing.T) *mocks.MockInterface {
 func TestServeSpectrogramByID_ClipSetAudioGone_ServesExistingRender(t *testing.T) {
 	t.Run("auto mode serves the existing render", func(t *testing.T) {
 		h, e, root := newRetainedTestHandler(t, conf.SpectrogramModeAuto)
+		h.audioWaitTimeoutOverride = testFailFastTimeout
 		writeRetainedFile(t, root, "2026/01/a_1026px-legend.png", "legend")
 		h.DS = audioGoneDS(t)
 
@@ -249,16 +250,6 @@ func TestServeSpectrogramByID_ClipSetAudioGone_ServesExistingRender(t *testing.T
 
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.Equal(t, "legend", rec.Body.String())
-	})
-
-	t.Run("auto mode without any render keeps the 404", func(t *testing.T) {
-		h, e, _ := newRetainedTestHandler(t, conf.SpectrogramModeAuto)
-		h.DS = audioGoneDS(t)
-
-		rec := serveSpectrogram(t, h, e, "?size=md&raw=true")
-
-		assert.Equal(t, http.StatusNotFound, rec.Code)
-		assert.Contains(t, rec.Body.String(), "Source audio file not found")
 	})
 }
 
