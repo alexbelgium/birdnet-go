@@ -47,6 +47,7 @@ var documentManifests = []string{
 	batSpotManifest,
 	"gen/manifests/documents/batdetect2-uk-same-onnx.models.json",
 	"gen/manifests/documents/BattyBirdNET-Belgium.models.json",
+	"gen/manifests/documents/BSG-BAT-Belgium.models.json",
 }
 
 var (

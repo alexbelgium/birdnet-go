@@ -210,6 +210,14 @@
   /** Catalog IDs of the bat models that are not BattyBirdNET models. */
   const BSG_BAT_CATALOG_ID = 'bsg-bat';
   const BATSPOT_CATALOG_ID = 'batspot';
+  /**
+   * Registry IDs of the same families (classifier.RegistryIDBSGBat / RegistryIDBatSpot).
+   * Several catalog entries can share one registry ID (for example the BSG-BAT Belgium
+   * fine-tune runs on the BSG-BAT front end and loader), so a family is matched by its
+   * registry ID; the catalog ID is used only for an entry that carries no registry ID.
+   */
+  const BSG_BAT_REGISTRY_ID = 'BSG_BAT';
+  const BATSPOT_REGISTRY_ID = 'BATSPOT';
   /** Frames are whole numbers. */
   const BSG_BAT_STEP_INCREMENT = 1;
   /** Decimals of the step shown in seconds (one frame is 2 ms, so 0.01 s is five frames). */
@@ -546,17 +554,20 @@
   // The bat card (schedule, ultrasonic and false positive filters) is shared by every bat model.
   // Each bat model has its own threshold, shown only while that model is installed.
   const hasBatModel = $derived(catalog.some(e => e.installed && e.category === 'bat'));
-  const hasBsgBatModel = $derived(catalog.some(e => e.installed && e.id === BSG_BAT_CATALOG_ID));
+  /** Match by registry ID when the entry carries one, else by catalog ID. */
+  const isFamilyEntry = (e: CatalogEntry, registryId: string, catalogId: string) =>
+    e.registryId ? e.registryId === registryId : e.id === catalogId;
+  const isBsgBatEntry = (e: CatalogEntry) =>
+    isFamilyEntry(e, BSG_BAT_REGISTRY_ID, BSG_BAT_CATALOG_ID);
+  const isBatSpotEntry = (e: CatalogEntry) =>
+    isFamilyEntry(e, BATSPOT_REGISTRY_ID, BATSPOT_CATALOG_ID);
+  const hasBsgBatModel = $derived(catalog.some(e => e.installed && isBsgBatEntry(e)));
   const hasBattyBirdNetModel = $derived(
     catalog.some(
-      e =>
-        e.installed &&
-        e.category === 'bat' &&
-        e.id !== BSG_BAT_CATALOG_ID &&
-        e.id !== BATSPOT_CATALOG_ID
+      e => e.installed && e.category === 'bat' && !isBsgBatEntry(e) && !isBatSpotEntry(e)
     )
   );
-  const hasBatSpotModel = $derived(catalog.some(e => e.installed && e.id === BATSPOT_CATALOG_ID));
+  const hasBatSpotModel = $derived(catalog.some(e => e.installed && isBatSpotEntry(e)));
   const batFPLevel = $derived(bat.falsePositiveFilter?.level ?? 0);
 
   // ── Detection thresholds table ────────────────────────────────────────
@@ -3148,7 +3159,7 @@
       <div
         class="mt-2 grid grid-cols-1 gap-6 border-t border-[var(--border-100)] pt-5 md:grid-cols-2"
       >
-        <BatModelThresholds showBatSpot={hasBatSpotModel} />
+        <BatModelThresholds showBatSpot={hasBatSpotModel} {catalog} />
       </div>
 
       <!-- Bat False Positive Filter -->
