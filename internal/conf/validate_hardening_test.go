@@ -650,6 +650,8 @@ func TestValidateBirdNETSettings_NaNInfinityRejected(t *testing.T) {
 		{"NaN threshold", func(c *BirdNETConfig) { c.Threshold = math.NaN() }},
 		{"Inf threshold", func(c *BirdNETConfig) { c.Threshold = math.Inf(1) }},
 		{"NaN overlap", func(c *BirdNETConfig) { c.Overlap = math.NaN() }},
+		{"NaN alternateMinConfidence", func(c *BirdNETConfig) { c.AlternateMinConfidence = math.NaN() }},
+		{"Inf alternateMinConfidence", func(c *BirdNETConfig) { c.AlternateMinConfidence = math.Inf(1) }},
 		{"NaN longitude", func(c *BirdNETConfig) { c.Longitude = math.NaN() }},
 		{"Inf longitude", func(c *BirdNETConfig) { c.Longitude = math.Inf(1) }},
 		{"NaN latitude", func(c *BirdNETConfig) { c.Latitude = math.NaN() }},
@@ -748,4 +750,68 @@ func TestValidateSpeciesConfig_NaNThresholdRejected(t *testing.T) {
 	err := validateRealtimeSettings(settings)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "threshold")
+}
+
+func TestValidateModelConsensusSettings(t *testing.T) {
+	t.Parallel()
+	anyModel := func(minModels int, allEligible bool) ModelConsensusSettings {
+		return ModelConsensusSettings{Rules: []ModelConsensusRule{{MinModels: minModels, AllEligible: allEligible}}}
+	}
+	named := func(minModels int, allEligible bool) ModelConsensusSettings {
+		return ModelConsensusSettings{Rules: []ModelConsensusRule{
+			{Species: []string{"Parus major"}, Models: []string{"perch_v2"}, MinModels: minModels, AllEligible: allEligible},
+		}}
+	}
+	tests := []struct {
+		name      string
+		cfg       ModelConsensusSettings
+		wantError bool
+	}{
+		{"no rules accepted", ModelConsensusSettings{}, false},
+		{"any model zero rejected", anyModel(0, false), true},
+		{"any model below minimum rejected", anyModel(MinModelConsensusMinModels-1, false), true},
+		{"any model above maximum rejected", anyModel(MaxModelConsensusMinModels+1, false), true},
+		{"any model minimum accepted", anyModel(MinModelConsensusMinModels, false), false},
+		{"any model maximum accepted", anyModel(MaxModelConsensusMinModels, true), false},
+		{"named rule with minModels rejected", named(MinModelConsensusMinModels, false), true},
+		{"named rule with allEligible rejected", named(0, true), true},
+		{"named rule with neither accepted", named(0, false), false},
+		{"unknown alias accepted, membership is API only", ModelConsensusSettings{Rules: []ModelConsensusRule{
+			{Models: []string{"future_model"}},
+		}}, false},
+		{"second rule is checked", ModelConsensusSettings{Rules: []ModelConsensusRule{
+			{MinModels: MinModelConsensusMinModels}, {MinModels: 9},
+		}}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := validateModelConsensusSettings(&tt.cfg)
+			if tt.wantError {
+				assertValidationError(t, err, "model-consensus-rule")
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+// TestValidateRealtimeSettings_ModelConsensusWired pins that the realtime
+// validator, which the settings API runs on every save, rejects an enabled model
+// consensus rule with an unusable minimum.
+func TestValidateRealtimeSettings_ModelConsensusWired(t *testing.T) {
+	t.Parallel()
+	settings := &RealtimeSettings{
+		Interval: DefaultRealtimeInterval,
+		Audio: AudioSettings{
+			Sources: []AudioSourceConfig{{Name: "test", Device: testAudioDeviceSysdefault, Model: "birdnet"}},
+			Export:  ExportSettings{Type: AudioExportTypeWAV},
+		},
+		ModelConsensus: ModelConsensusSettings{Rules: []ModelConsensusRule{{MinModels: 9}}},
+	}
+
+	assertValidationError(t, validateRealtimeSettings(settings), "model-consensus-rule")
+
+	settings.ModelConsensus.Rules[0].MinModels = MinModelConsensusMinModels
+	assert.NoError(t, validateRealtimeSettings(settings))
 }

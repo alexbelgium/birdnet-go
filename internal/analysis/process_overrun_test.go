@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"github.com/tphakala/birdnet-go/internal/datastore"
 	"github.com/tphakala/birdnet-go/internal/errors"
 	"github.com/tphakala/birdnet-go/internal/logger"
+	"github.com/tphakala/birdnet-go/internal/logger/logtest"
 	"github.com/tphakala/birdnet-go/internal/observability/metrics"
 )
 
@@ -246,4 +249,74 @@ func TestProcessData_StoredElapsedTimeIncludesLockWait(t *testing.T) {
 	default:
 		t.Fatal("ProcessData queued no result")
 	}
+}
+
+func TestProcessData_QueuedResultCarriesInferenceTiming(t *testing.T) {
+	const source = "overrun-carry-src"
+	want := classifier.PredictTiming{LockWait: overrunTestSlow, Predict: overrunTestFast}
+	_, err := runProcessData(t, source, timedBackend{timing: want})
+	require.NoError(t, err)
+
+	select {
+	case res := <-classifier.ResultsQueue:
+		assert.Equal(t, want, res.Inference, "the summary reads inference timing from the queued result")
+	default:
+		require.FailNow(t, "ProcessData queued no result")
+	}
+}
+
+// TestProcessData_SuccessPathLogsNothingAtDebug pins the log volume of the
+// per-window path: a successful inference must not write a Debug line. Not
+// parallel: logtest swaps the process-global logger.
+func TestProcessData_SuccessPathLogsNothingAtDebug(t *testing.T) {
+	buf := logtest.CaptureBufferAt(t, slog.LevelDebug)
+
+	_, err := runProcessData(t, "overrun-quiet-src", timedBackend{
+		timing: classifier.PredictTiming{Predict: overrunTestFast},
+	})
+	require.NoError(t, err)
+	<-classifier.ResultsQueue
+
+	assert.Empty(t, buf.String(), "the per-window success path must stay silent at Debug")
+}
+
+// TestProcessData_ReportsPredictErrorsExceptClosedModel verifies that ProcessData
+// returns a closed-model error without reporting it and reports other predict errors.
+// Not parallel: error hooks are package state in internal/errors.
+func TestProcessData_ReportsPredictErrorsExceptClosedModel(t *testing.T) {
+	var (
+		mu       sync.Mutex
+		captured []*errors.EnhancedError
+	)
+	errors.AddErrorHook(func(ee *errors.EnhancedError) {
+		mu.Lock()
+		defer mu.Unlock()
+		captured = append(captured, ee)
+	})
+	t.Cleanup(errors.ClearErrorHooks)
+	take := func() []*errors.EnhancedError {
+		mu.Lock()
+		defer mu.Unlock()
+		out := captured
+		captured = nil
+		return out
+	}
+
+	_, err := runProcessData(t, "report-not-loaded-src", timedBackend{err: classifier.ErrModelNotLoaded})
+	require.ErrorIs(t, err, classifier.ErrModelNotLoaded)
+	reports := take()
+	require.Len(t, reports, 1)
+	assert.Equal(t, "analysis", reports[0].GetComponent())
+	assert.Equal(t, string(errors.CategoryAudioAnalysis), reports[0].GetCategory())
+
+	closed := fmt.Errorf("model m1 %w", classifier.ErrModelClosed)
+	const closedSource = "report-closed-src"
+	reg, err := runProcessData(t, closedSource, timedBackend{
+		timing: classifier.PredictTiming{LockWait: overrunTestSlow, Predict: overrunTestFast},
+		err:    closed,
+	})
+	require.ErrorIs(t, err, classifier.ErrModelClosed)
+	assert.Empty(t, take(), "a model closed while the window waited is not a failure to report")
+	assert.InDelta(t, overrunTestSlow.Seconds(), histogramSum(t, reg, "myaudio_audio_inference_lock_wait_seconds", closedSource), 1e-9)
+	assert.InDelta(t, overrunTestFast.Seconds(), histogramSum(t, reg, "myaudio_audio_inference_duration_seconds", closedSource), 1e-9)
 }
