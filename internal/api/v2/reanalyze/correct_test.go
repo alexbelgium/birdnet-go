@@ -1,13 +1,18 @@
 package reanalyze
 
 import (
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/tphakala/birdnet-go/internal/api/v2/apitest"
 	"github.com/tphakala/birdnet-go/internal/classifier"
+	datastoreV2 "github.com/tphakala/birdnet-go/internal/datastore/v2"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/entities"
+	"github.com/tphakala/birdnet-go/internal/datastore/v2/repository"
 	"github.com/tphakala/birdnet-go/internal/detection"
 	"github.com/tphakala/birdnet-go/internal/speciesindex"
 )
@@ -60,14 +65,14 @@ func TestCorrectionNote_ReportsAModelChangeOnItsOwn(t *testing.T) {
 
 	got := correctionNote(existing, "Parus major", "Great Tit", &model, 0.88)
 	assert.Contains(t, got, "confirmed as Parus major")
-	assert.Contains(t, got, "model changed from BirdNET 2.4 to Google Perch v2")
+	assert.Contains(t, got, "suggested by Google Perch v2 at 88.0% confidence (detected by BirdNET 2.4 at 71.0%)")
 }
 
 func TestCorrectionNote_DoesNotGuessAtAnUnknownPreviousModel(t *testing.T) {
 	t.Parallel()
 
 	// The legacy notes schema has no model column, so Note.Model is empty on that
-	// read path. Claiming "model changed from  to X" there would invent history.
+	// read path. Naming a detecting model there would invent history.
 	existing := &detection.Result{
 		Species:    detection.Species{ScientificName: "Parus major", CommonName: "Great Tit"},
 		Confidence: 0.71,
@@ -77,10 +82,9 @@ func TestCorrectionNote_DoesNotGuessAtAnUnknownPreviousModel(t *testing.T) {
 	// Same species and no known previous model: nothing demonstrably changed.
 	assert.Empty(t, correctionNote(existing, "Parus major", "Great Tit", &model, 0.88))
 
-	// A species change still records, and attributes rather than claims a change.
+	// A species change still records, without naming the detecting model.
 	got := correctionNote(existing, "Ficedula hypoleuca", "Pied Flycatcher", &model, 0.88)
-	assert.Contains(t, got, "attributed to Google Perch v2")
-	assert.NotContains(t, got, "model changed")
+	assert.Contains(t, got, "suggested by Google Perch v2 at 88.0% confidence (detected at 71.0%)")
 }
 
 func TestFormatSpecies_OmitsARedundantCommonName(t *testing.T) {
@@ -112,7 +116,7 @@ func TestCorrectionNote_TreatsAVariantSwapAsAModelChange(t *testing.T) {
 
 	got := correctionNote(existing, "Parus major", "Great Tit", &custom, 0.9)
 	require.NotEmpty(t, got, "a variant swap must still be recorded")
-	assert.Contains(t, got, "model changed from BirdNET 2.4")
+	assert.Contains(t, got, "detected by BirdNET 2.4")
 }
 
 func TestCorrectionNote_SameModelIdentityIsStillNoChange(t *testing.T) {
@@ -154,4 +158,86 @@ func TestSpeciesKnownToModel_ChecksTheChosenModel(t *testing.T) {
 	assert.True(t, speciesKnownToModel(knows, classifier.RegistryIDBirdNETV24, " ficedula Hypoleuca "))
 	assert.False(t, speciesKnownToModel(knows, classifier.RegistryIDPerchV2, "Ficedula hypoleuca"))
 	assert.False(t, speciesKnownToModel(knows, classifier.RegistryIDBirdNETV24, " "))
+}
+
+const (
+	correctTestOriginal   = "Aegithalos caudatus"
+	correctTestSuggested  = "Ficedula hypoleuca"
+	correctTestConfidence = 0.62
+)
+
+// newCorrectionFixture returns a handler on a real v2 database that holds one
+// detection of correctTestOriginal by the seeded bird model, and the model a
+// correction is credited to, which has no labels yet.
+func newCorrectionFixture(t *testing.T) (h *Handler, det entities.Detection, suggesting detection.ModelInfo) {
+	t.Helper()
+	mgr, err := datastoreV2.NewSQLiteManager(datastoreV2.Config{DirectPath: filepath.Join(t.TempDir(), "correct.db")})
+	require.NoError(t, err)
+	require.NoError(t, mgr.Initialize())
+	t.Cleanup(func() { assert.NoError(t, mgr.Close()) })
+
+	db := mgr.DB()
+	var bird entities.AIModel
+	require.NoError(t, db.First(&bird).Error)
+	var species entities.LabelType
+	require.NoError(t, db.First(&species, "name = ?", entities.LabelTypeSpecies).Error)
+	label := entities.Label{ScientificName: correctTestOriginal, ModelID: bird.ID, LabelTypeID: species.ID}
+	require.NoError(t, db.Create(&label).Error)
+	det = entities.Detection{LabelID: label.ID, ModelID: bird.ID, Confidence: correctTestConfidence, DetectedAt: time.Now().Unix()}
+	require.NoError(t, db.Create(&det).Error)
+	perch := entities.AIModel{Name: "Perch", Version: "V2", Variant: "default", ModelType: entities.ModelTypeMulti}
+	require.NoError(t, db.Create(&perch).Error)
+
+	core := apitest.NewCore(t)
+	core.V2Manager = mgr
+	return New(core), det, detection.ModelInfo{Name: perch.Name, Version: perch.Version, Variant: perch.Variant}
+}
+
+// readCorrected returns the detection row, its species and its review verdict.
+func readCorrected(t *testing.T, h *Handler, id uint) (det entities.Detection, species string, verdict entities.VerificationStatus) {
+	t.Helper()
+	db := h.V2Manager.DB()
+	require.NoError(t, db.First(&det, id).Error)
+	var label entities.Label
+	require.NoError(t, db.First(&label, det.LabelID).Error)
+	review, err := repository.NewDetectionRepository(db, nil, false, false).GetReview(t.Context(), id)
+	require.NoError(t, err)
+	return det, label.ScientificName, review.Verified
+}
+
+// TestWriteSpeciesCorrectionV2_KeepsTheOriginalPick pins that a correction to a
+// species no model has a label for keeps what the detecting model said: its species,
+// its confidence and its attribution.
+func TestWriteSpeciesCorrectionV2_KeepsTheOriginalPick(t *testing.T) {
+	h, before, suggesting := newCorrectionFixture(t)
+
+	require.NoError(t, h.writeSpeciesCorrectionV2(t.Context(), before.ID, correctTestOriginal, correctTestSuggested, suggesting))
+
+	after, species, verdict := readCorrected(t, h, before.ID)
+	assert.Equal(t, correctTestSuggested, species)
+	assert.Equal(t, entities.VerificationCorrect, verdict)
+	require.NotNil(t, after.OriginalLabelID, "the model's own pick must be recorded")
+	assert.Equal(t, before.LabelID, *after.OriginalLabelID)
+	assert.Equal(t, before.ModelID, after.ModelID)
+	assert.InDelta(t, correctTestConfidence, after.Confidence, 1e-9)
+}
+
+func TestWriteSpeciesCorrectionV2_ConfirmsTheSameSpecies(t *testing.T) {
+	h, before, suggesting := newCorrectionFixture(t)
+
+	require.NoError(t, h.writeSpeciesCorrectionV2(t.Context(), before.ID, correctTestOriginal, correctTestOriginal, suggesting))
+
+	after, species, verdict := readCorrected(t, h, before.ID)
+	assert.Equal(t, correctTestOriginal, species)
+	assert.Equal(t, entities.VerificationCorrect, verdict)
+	assert.Nil(t, after.OriginalLabelID)
+}
+
+func TestWriteSpeciesCorrectionV2_RefusesALockedDetection(t *testing.T) {
+	h, det, suggesting := newCorrectionFixture(t)
+	require.NoError(t, h.V2Manager.DB().Create(&entities.DetectionLock{DetectionID: det.ID}).Error)
+
+	err := h.writeSpeciesCorrectionV2(t.Context(), det.ID, correctTestOriginal, correctTestOriginal, suggesting)
+
+	require.ErrorIs(t, err, repository.ErrDetectionLocked)
 }

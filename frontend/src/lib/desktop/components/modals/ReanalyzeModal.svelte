@@ -399,8 +399,8 @@
           )}?
         </div>
         <p class="mb-3 text-base-content/70">
-          The detection's species, attributed model and confidence are replaced, and it is marked as
-          verified. The audio clip is untouched.
+          The detection's species is replaced and it is marked as verified. It keeps its original
+          model and confidence; the new score is added to its notes. The audio clip is untouched.
         </p>
         <div class="flex justify-end gap-2">
           <button

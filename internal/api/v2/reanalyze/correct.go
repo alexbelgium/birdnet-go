@@ -2,17 +2,15 @@
 //
 // Operator-driven correction of a detection's species. After running the
 // reanalyze endpoint and seeing what the other loaded classifiers think, the user
-// picks "this is the right one"; this endpoint rewrites the detection's species
-// and confidence in place and marks it verified='correct' in the same step.
+// picks "this is the right one"; this endpoint changes the detection's species and
+// marks it verified='correct' in the same step. The detection keeps the model and
+// confidence of the first pick; the score of the chosen prediction goes in its notes.
 //
 // Persistence design — the reason this file exists rather than a datastore method:
 // the correction is written here, from the API domain package, by composing the
-// exported v2 repositories against a transactional *gorm.DB from V2Manager: model
-// lookup -> label lookup -> detection Update -> review upsert. datastore.Interface
-// and datastore.DetectionRepository are NOT extended, so no mockery mock is
-// regenerated and no upstream datastore file is touched. The repositories' own
-// atomic lock guard and OnConflict semantics are reused as-is; the transaction is
-// just an envelope around them.
+// exported v2 repositories on the *gorm.DB from V2Manager. datastore.Interface and
+// datastore.DetectionRepository are NOT extended, so no mockery mock is regenerated
+// and no upstream datastore file is touched.
 //
 // Corrections are v2-only. The legacy schema is deprecated and being removed
 // upstream, so a write path for it would break this package on the merge that
@@ -31,7 +29,6 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/tphakala/birdnet-go/internal/classifier"
-	"github.com/tphakala/birdnet-go/internal/datastore"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/entities"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/repository"
 	"github.com/tphakala/birdnet-go/internal/detection"
@@ -39,10 +36,6 @@ import (
 	"github.com/tphakala/birdnet-go/internal/logger"
 	"github.com/tphakala/birdnet-go/internal/speciesindex"
 )
-
-// errDetectionLocked is this package's sentinel for "the detection was locked when
-// the write ran", so the handler maps that condition to 409.
-var errDetectionLocked = errors.NewStd("detection is locked")
 
 // correctionNoteTimeout bounds the audit-note write. It runs on a context
 // detached from the request, so without its own deadline a stalled database
@@ -70,12 +63,14 @@ type CorrectSpeciesRequest struct {
 	// user-facing config alias ("birdnet"). Required.
 	ModelID string `json:"modelId"`
 
-	// Confidence is the value to record on the corrected detection, normally the
-	// max confidence the chosen model gave this species during reanalysis. [0,1].
+	// Confidence is the max confidence the chosen model gave this species during
+	// reanalysis, recorded in the detection's notes. [0,1].
 	Confidence float64 `json:"confidence"`
 }
 
-// CorrectSpeciesResponse describes the corrected detection.
+// CorrectSpeciesResponse describes the corrected detection. ModelID and ModelName
+// name the model whose prediction was applied; Confidence is the detection's own,
+// which a correction does not change.
 type CorrectSpeciesResponse struct {
 	DetectionID    uint    `json:"detectionId"`
 	ScientificName string  `json:"scientificName"`
@@ -88,9 +83,10 @@ type CorrectSpeciesResponse struct {
 
 // CorrectDetectionSpecies handles POST /api/v2/detections/:id/correct-species.
 // @Summary Correct a detection's species and mark it verified
-// @Description Replaces the detection's species and confidence with the chosen
-// @Description prediction (typically from a reanalyze response) and records a
-// @Description 'correct' review, atomically. The detection must be unlocked.
+// @Description Replaces the detection's species with the chosen prediction
+// @Description (typically from a reanalyze response) and records a 'correct'
+// @Description review. The detection keeps its model and confidence, and must be
+// @Description unlocked.
 // @Tags detections
 // @Accept json
 // @Produce json
@@ -194,7 +190,7 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 	}
 
 	if err := c.writeSpeciesCorrectionV2(ctx.Request().Context(), uint(noteID),
-		req.ScientificName, req.Confidence, chosen.ToDetectionModelInfo(),
+		existing.Species.ScientificName, req.ScientificName, chosen.ToDetectionModelInfo(),
 	); err != nil {
 		c.logFailure(ctx, "Species correction failed",
 			logger.String("detection_id", idStr),
@@ -206,7 +202,7 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 		// with a generic client message so schema internals do not leak. The real
 		// error is in the structured log above.
 		switch {
-		case errors.Is(err, errDetectionLocked):
+		case errors.Is(err, repository.ErrDetectionLocked):
 			return c.HandleError(ctx, err,
 				"Failed to correct species: detection is locked", http.StatusConflict)
 		case errors.Is(err, repository.ErrDetectionNotFound):
@@ -265,8 +261,8 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 		logger.String("model_id", resolvedID),
 		logger.String("from_species", existing.Species.ScientificName),
 		logger.String("to_species", req.ScientificName),
-		logger.Float64("from_confidence", existing.Confidence),
-		logger.Float64("to_confidence", req.Confidence))
+		logger.Float64("confidence", existing.Confidence),
+		logger.Float64("suggested_confidence", req.Confidence))
 
 	return ctx.JSON(http.StatusOK, CorrectSpeciesResponse{
 		DetectionID:    existing.ID,
@@ -274,40 +270,31 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 		CommonName:     commonName,
 		ModelID:        resolvedID,
 		ModelName:      chosen.Name,
-		Confidence:     req.Confidence,
+		Confidence:     existing.Confidence,
 		Verified:       string(entities.VerificationCorrect),
 	})
 }
 
-// writeSpeciesCorrectionV2 routes the correction through the v2 repositories: it
-// resolves the (model, label) pair the new species needs, then updates the
-// detection's label_id/model_id/confidence and upserts the review inside one
-// transaction, so a detection is never left with a new species and stale
-// verification state. The transaction is wrapped in datastore.RetryOnLock at
-// WHOLE-TRANSACTION granularity: a MySQL deadlock rolls the transaction back, so
-// retrying an individual statement inside it (which is all the repositories' own
-// internal RetryOnLock can do) would resume against a discarded transaction.
+// writeSpeciesCorrectionV2 applies the correction through the v2 repositories.
 //
-// Reference-data resolution (label type, taxonomic class, label) happens OUTSIDE
-// the transaction, matching v2only.Datastore.Save, which documents the same
-// split: "Label GetOrCreate calls are outside the transaction. If the detection
-// save fails, orphaned reference data may persist. This is acceptable as they
-// will be reused on subsequent saves."
+// The species change is the repository's own ChangeSpecies: it records the model's
+// first pick in original_label_id, keeps the detection's model and confidence (they
+// describe that pick, and the stored alternatives belong to the same model), and
+// marks the detection reviewed, atomically and behind the lock guard. For the
+// species the detection already has it writes nothing, so the review is saved here.
 //
-// The label lookup is GetOrCreate, not GetByScientificNameAndModel. v2 labels are
-// per (scientific_name, model_id) and are created at save time, so a species the
-// chosen model has predicted but never persisted has no label row yet — which is
-// precisely the interesting correction. A plain lookup would reject it.
+// ChangeSpecies refuses a species no model has a label for. v2 labels are created
+// at save time, so a species the chosen model has predicted but never persisted has
+// none yet, which is precisely the interesting correction. The caller has checked it
+// against the chosen model's vocabulary, so its label is created and the change is
+// tried again.
 //
-// The repositories are constructed here against the transaction handle rather
-// than reusing the v2only datastore's own, which are unexported. Their
-// constructors take a plain *gorm.DB, and repository/transactor.go documents
-// binding them to a tx as the intended pattern.
+// The repositories are constructed here because the v2only datastore's own are
+// unexported. Their constructors take a plain *gorm.DB.
 func (c *Handler) writeSpeciesCorrectionV2(
 	ctx context.Context,
 	noteID uint,
-	scientific string,
-	confidence float64,
+	current, scientific string,
 	model detection.ModelInfo,
 ) error {
 	if c.V2Manager == nil {
@@ -317,93 +304,73 @@ func (c *Handler) writeSpeciesCorrectionV2(
 	if db == nil {
 		return fmt.Errorf("v2 database handle unavailable")
 	}
-	if model.Name == "" || model.Version == "" {
-		return fmt.Errorf("model name/version required for a v2 correction")
-	}
 
 	// TablePrefix() is non-empty only on MySQL deployments still inside the
 	// v1->v2 migration window, where v2 tables carry a "v2_" prefix so they do
 	// not collide with the legacy schema. The repositories take that as a bool.
 	useV2Prefix := c.V2Manager.TablePrefix() != ""
 	isMySQL := c.V2Manager.IsMySQL()
+	detRepo := repository.NewDetectionRepository(db, nil, useV2Prefix, isMySQL)
 
-	modelRepo := repository.NewModelRepository(db, nil, useV2Prefix, isMySQL)
-	labelRepo := repository.NewLabelRepository(db, nil, useV2Prefix, isMySQL)
-	labelTypeRepo := repository.NewLabelTypeRepository(db, nil, useV2Prefix)
-	taxClassRepo := repository.NewTaxonomicClassRepository(db, nil, useV2Prefix)
+	err := detRepo.ChangeSpecies(ctx, noteID, scientific)
+	if errors.Is(err, repository.ErrLabelNotFound) {
+		if err := createSpeciesLabel(ctx, db, useV2Prefix, isMySQL, scientific, model); err != nil {
+			return err
+		}
+		err = detRepo.ChangeSpecies(ctx, noteID, scientific)
+	}
+	if err != nil {
+		return fmt.Errorf("v2 species change failed: %w", err)
+	}
+	if !sameSpecies(current, scientific) {
+		return nil
+	}
+	if err := detRepo.SaveReview(ctx, &entities.DetectionReview{
+		DetectionID: noteID,
+		Verified:    entities.VerificationCorrect,
+	}); err != nil {
+		return fmt.Errorf("v2 review upsert failed: %w", err)
+	}
+	return nil
+}
 
+// createSpeciesLabel creates the label of a species for the model that suggested it.
+func createSpeciesLabel(ctx context.Context, db *gorm.DB, useV2Prefix, isMySQL bool, scientific string, model detection.ModelInfo) error {
 	// Every enabled model is registered at startup via
 	// datastore.Interface.EnsureModelRegistered, so a plain lookup is correct
 	// here: a miss means the operator picked a model this database has never
 	// seen, which is a 400, not a row to create.
-	aiModel, err := modelRepo.GetByNameVersionVariant(ctx, model.Name, model.Version, model.Variant)
+	aiModel, err := repository.NewModelRepository(db, nil, useV2Prefix, isMySQL).
+		GetByNameVersionVariant(ctx, model.Name, model.Version, model.Variant)
 	if err != nil {
 		return fmt.Errorf("v2 ai_models lookup failed: %w", err)
 	}
-
-	speciesType, err := labelTypeRepo.GetOrCreate(ctx, entities.LabelTypeSpecies)
+	speciesType, err := repository.NewLabelTypeRepository(db, nil, useV2Prefix).GetOrCreate(ctx, entities.LabelTypeSpecies)
 	if err != nil {
 		return fmt.Errorf("v2 label_types lookup failed: %w", err)
 	}
 	// A newly created label takes the taxonomic class the save path gives a label
 	// from this model type (repository.ConvertToV2Detection): Aves for a bird
 	// model, Chiroptera for a bat model, none for a multi-taxa model such as
-	// Perch, whose labels span birds, frogs and insects. A label that already
-	// exists keeps the class it was created with; GetOrCreate only applies this
-	// to a genuinely new row.
+	// Perch, whose labels span birds, frogs and insects.
 	var classID *uint
 	if className := taxonomicClassForModelType(aiModel.ModelType); className != "" {
-		if class, classErr := taxClassRepo.GetByName(ctx, className); classErr == nil && class != nil {
+		class, classErr := repository.NewTaxonomicClassRepository(db, nil, useV2Prefix).GetByName(ctx, className)
+		if classErr == nil && class != nil {
 			classID = &class.ID
 		}
 	}
-
-	label, err := labelRepo.GetOrCreate(ctx, scientific, aiModel.ID, speciesType.ID, classID)
-	if err != nil {
+	if _, err := repository.NewLabelRepository(db, nil, useV2Prefix, isMySQL).
+		GetOrCreate(ctx, scientific, aiModel.ID, speciesType.ID, classID); err != nil {
 		return fmt.Errorf("v2 labels lookup failed: %w", err)
 	}
+	return nil
+}
 
-	return datastore.RetryOnLock(ctx, "reanalyze_correct_species_v2", func() error {
-		return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			detRepo := repository.NewDetectionRepository(tx, nil, useV2Prefix, isMySQL)
-
-			// Update carries its own atomic NOT EXISTS(detection_locks) guard and
-			// returns ErrDetectionNotFound / ErrDetectionLocked.
-			if err := detRepo.Update(ctx, noteID, map[string]any{
-				"label_id":   label.ID,
-				"model_id":   aiModel.ID,
-				"confidence": confidence,
-			}); err != nil {
-				if !errors.Is(err, repository.ErrDetectionLocked) {
-					return fmt.Errorf("v2 detection update failed: %w", err)
-				}
-				// Update reports ErrDetectionLocked for ANY zero-row update on a
-				// row that exists — and MySQL reports zero rows for a no-op
-				// update too, which is what an operator confirming the species a
-				// detection already has produces. Confirm the lock before
-				// refusing, or that operator is told to unlock a detection that
-				// was never locked.
-				locked, lockErr := detRepo.IsLocked(ctx, noteID)
-				if lockErr != nil {
-					return fmt.Errorf("v2 lock check after zero-row update: %w", lockErr)
-				}
-				if locked {
-					return errDetectionLocked
-				}
-				// Not locked: the detection already carries this species. Fall
-				// through to the review upsert, which is the other half of what
-				// was asked for.
-			}
-
-			if err := detRepo.SaveReview(ctx, &entities.DetectionReview{
-				DetectionID: noteID,
-				Verified:    entities.VerificationCorrect,
-			}); err != nil {
-				return fmt.Errorf("v2 review upsert failed: %w", err)
-			}
-			return nil
-		})
-	}, nil)
+// sameSpecies reports whether two scientific names stand for one species, compared
+// as ChangeSpecies does, so an older name of a species is not another species.
+func sameSpecies(a, b string) bool {
+	return speciesindex.CanonicalKey(strings.TrimSpace(a)) == speciesindex.CanonicalKey(strings.TrimSpace(b))
 }
 
 // taxonomicClassForModelType returns the taxonomic class name the save path
@@ -434,7 +401,7 @@ func speciesKnownToModel(knows func(modelID, key string) bool, modelID, scientif
 // The model comparison is skipped when the detection carries no model info, so
 // an unknown previous model is never guessed at.
 func correctionNote(existing *detection.Result, scientific, common string, model *classifier.ModelInfo, confidence float64) string {
-	speciesChanged := !strings.EqualFold(strings.TrimSpace(existing.Species.ScientificName), strings.TrimSpace(scientific))
+	speciesChanged := !sameSpecies(existing.Species.ScientificName, scientific)
 	modelKnown := existing.Model.Name != ""
 	// Compared through the same conversion the write path uses, so the note judges
 	// the identity that is actually persisted rather than a subset of it. Variant
@@ -442,12 +409,12 @@ func correctionNote(existing *detection.Result, scientific, common string, model
 	// the same name and version really does change the attribution (and possibly
 	// the classifier path) even when the species does not change.
 	target := model.ToDetectionModelInfo()
-	modelChanged := modelKnown &&
+	otherModel := modelKnown &&
 		(existing.Model.Name != target.Name ||
 			existing.Model.Version != target.Version ||
 			existing.Model.Variant != target.Variant)
 
-	if !speciesChanged && !modelChanged {
+	if !speciesChanged && !otherModel {
 		return ""
 	}
 
@@ -461,13 +428,11 @@ func correctionNote(existing *detection.Result, scientific, common string, model
 	default:
 		fmt.Fprintf(&b, "species confirmed as %s", formatSpecies(scientific, common))
 	}
-	if modelChanged {
-		fmt.Fprintf(&b, "; model changed from %s to %s",
-			formatModel(existing.Model.Name, existing.Model.Version, existing.Model.Variant), model.Name)
-	} else {
-		fmt.Fprintf(&b, "; attributed to %s", model.Name)
+	fmt.Fprintf(&b, "; suggested by %s at %.1f%% confidence (detected", model.Name, confidence*100)
+	if modelKnown {
+		fmt.Fprintf(&b, " by %s", formatModel(existing.Model.Name, existing.Model.Version, existing.Model.Variant))
 	}
-	fmt.Fprintf(&b, " at %.1f%% confidence (was %.1f%%).", confidence*100, existing.Confidence*100)
+	fmt.Fprintf(&b, " at %.1f%%).", existing.Confidence*100)
 	return b.String()
 }
 

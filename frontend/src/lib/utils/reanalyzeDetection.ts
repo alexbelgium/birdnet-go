@@ -143,9 +143,9 @@ export function reanalyzeDetection(
 }
 
 /**
- * Apply a species correction to a saved detection: replaces its species,
- * attributed model and confidence with the operator's chosen prediction and marks
- * it verified='correct', atomically on the server.
+ * Apply a species correction to a saved detection: replaces its species with the
+ * operator's chosen prediction and marks it verified='correct'. The detection keeps
+ * its model and confidence; the server records the new score in its notes.
  *
  * Duplicate requests for the same detection are dropped while one is in flight.
  * Returns `null` in that case.
