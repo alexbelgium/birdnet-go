@@ -86,7 +86,8 @@ func TestOpenVINOPerchRoundTrip(t *testing.T) {
 	if IsGPUDevice(device) {
 		devs, err := AvailableDevices()
 		require.NoError(t, err)
-		if !slices.Contains(devs, device) && !(device == DeviceGPU && slices.ContainsFunc(devs, IsGPUDevice)) {
+		available := slices.Contains(devs, device) || (device == DeviceGPU && slices.ContainsFunc(devs, IsGPUDevice))
+		if !available {
 			t.Skipf("requested GPU %q unavailable (have %v)", device, devs)
 		}
 	}

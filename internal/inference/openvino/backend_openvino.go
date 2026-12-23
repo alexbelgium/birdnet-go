@@ -877,7 +877,8 @@ func (c *classifier) PredictRaw(samples []float32) ([]float32, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	if err := c.infer(samples); err != nil {
+	err := c.infer(samples)
+	if err != nil {
 		return nil, err
 	}
 	out, err := c.readOutput(c.outputIndex)
@@ -892,7 +893,8 @@ func (c *classifier) PredictRaw(samples []float32) ([]float32, error) {
 func (c *classifier) PredictOutputs(samples []float32) ([][]float32, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	if err := c.infer(samples); err != nil {
+	err := c.infer(samples)
+	if err != nil {
 		return nil, err
 	}
 	outputs := make([][]float32, len(c.outputIndices))
