@@ -1,6 +1,8 @@
 <script module lang="ts">
-  // Bar geometry is part of the chart's contract: consumers (e.g. the mobile
-  // summary table's chart column width) size themselves from these values.
+  // Bar geometry is part of the chart's contract: the mobile summary table sizes
+  // its chart column at BAR_STRIDE px per hour, and BAR_CENTRE_FRACTION in
+  // hourAxis.ts must stay BAR_WIDTH/2 / BAR_STRIDE to keep the axis ticks over the
+  // bars they label.
   export const BAR_WIDTH = 3;
   export const BAR_STRIDE = 4; // bar width + gap
 </script>

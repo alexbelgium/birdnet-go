@@ -1,5 +1,4 @@
 import type { DailySpeciesSummary } from '$lib/types/detection.types';
-import { getLocalDateString } from '$lib/utils/date';
 import { safeArrayAccess } from '$lib/utils/security';
 import { resolveNoveltyCategory } from './noveltyCategory';
 
@@ -100,41 +99,73 @@ export function formatDetectionCount(n: number): string {
   return `${Math.round(n / 1000)}k`;
 }
 
+/**
+ * Hour (0..maxHour) with this species' highest detection count, or null when the
+ * day is empty. Ties resolve to the earliest hour. Used to put the mini chart's
+ * headline fact into the row's accessible label — the chart itself is
+ * aria-hidden, so without this a screen reader gets no timing information.
+ */
+export function computePeakHour(hourlyCounts: number[], maxHour: number): number | null {
+  let peakHour: number | null = null;
+  let peakCount = 0;
+  const last = Math.min(maxHour, hourlyCounts.length - 1);
+  for (let hour = 0; hour <= last; hour++) {
+    const count = safeArrayAccess(hourlyCounts, hour, 0) ?? 0;
+    if (count > peakCount) {
+      peakCount = count;
+      peakHour = hour;
+    }
+  }
+  return peakHour;
+}
+
+/**
+ * Current hour (0-23) in the server's timezone, which is the clock the hourly
+ * counts use. Falls back to the browser's hour while the timezone is unknown.
+ */
+export function currentHourIn(timezone: string, now: Date = new Date()): number {
+  if (!timezone) return now.getHours();
+  try {
+    const hour = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).format(now);
+    return parseInt(hour, 10);
+  } catch {
+    return now.getHours();
+  }
+}
+
 export interface OverviewStats {
   total: number;
   lastHour: number;
   speciesCount: number;
   /** Species new in any tracked period (lifetime / year / season). */
   newSpecies: number;
-  isToday: boolean;
 }
 
 /**
  * Computes summary stats for the overview bar.
- * lastHour reflects the current clock hour and is 0 for past dates.
+ * lastHour reflects currentHour, which is null for past dates (0 detections).
  * newSpecies counts species flagged new in any period (see resolveNoveltyCategory).
  */
 export function computeOverviewStats(
   data: DailySpeciesSummary[],
-  selectedDate: string,
-  now: Date = new Date()
+  currentHour: number | null
 ): OverviewStats {
-  const isToday = selectedDate === getLocalDateString(now);
-  const currentHour = now.getHours();
-
   let total = 0;
   let lastHour = 0;
   let newSpecies = 0;
   for (const item of data) {
     total += item.count;
-    if (isToday) {
-      const hourCount = safeArrayAccess(item.hourly_counts, currentHour, 0) ?? 0;
-      lastHour += hourCount;
+    if (currentHour !== null) {
+      lastHour += safeArrayAccess(item.hourly_counts, currentHour, 0) ?? 0;
     }
     if (resolveNoveltyCategory(item) !== null) {
       newSpecies++;
     }
   }
 
-  return { total, lastHour, speciesCount: data.length, newSpecies, isToday };
+  return { total, lastHour, speciesCount: data.length, newSpecies };
 }

@@ -6,6 +6,8 @@ import {
   buildEbirdUrl,
   computeConfidenceColor,
   computeOverviewStats,
+  computePeakHour,
+  currentHourIn,
   formatDetectionCount,
   isValidEbirdCode,
 } from './dailySummaryStats';
@@ -126,14 +128,12 @@ describe('computeOverviewStats', () => {
   const hourly24 = Array(24).fill(0) as number[];
 
   it('returns zeros for empty data', () => {
-    const now = new Date('2024-06-20T10:00:00');
-    const result = computeOverviewStats([], '2024-06-20', now);
+    const result = computeOverviewStats([], 10);
     expect(result).toEqual({
       total: 0,
       lastHour: 0,
       speciesCount: 0,
       newSpecies: 0,
-      isToday: true,
     });
   });
 
@@ -144,50 +144,55 @@ describe('computeOverviewStats', () => {
       makeItem(2, hourly24, 0.7, { is_new_this_season: true }), // season
       makeItem(9, hourly24, 0.95), // not new
     ];
-    const now = new Date('2024-06-20T10:00:00');
-    const result = computeOverviewStats(data, '2024-06-20', now);
+    const result = computeOverviewStats(data, 10);
     expect(result.newSpecies).toBe(3);
     expect(result.speciesCount).toBe(4);
   });
 
   it('reports zero newSpecies when nothing is new', () => {
     const data = [makeItem(5, hourly24), makeItem(3, hourly24)];
-    const now = new Date('2024-06-20T10:00:00');
-    expect(computeOverviewStats(data, '2024-06-20', now).newSpecies).toBe(0);
+    expect(computeOverviewStats(data, 10).newSpecies).toBe(0);
   });
 
   it('sums total detections and species count', () => {
     const data = [makeItem(5, hourly24), makeItem(3, hourly24)];
-    const now = new Date('2024-06-20T10:00:00');
-    const result = computeOverviewStats(data, '2024-06-20', now);
+    const result = computeOverviewStats(data, 10);
     expect(result.total).toBe(8);
     expect(result.speciesCount).toBe(2);
   });
 
-  it('computes lastHour for today using current clock hour', () => {
+  it('computes lastHour for today using the current hour', () => {
     const hourlyToday = Array(24).fill(0) as number[];
     hourlyToday[10] = 4; // 10:xx detections
     hourlyToday[11] = 7;
     const data = [makeItem(11, hourlyToday), makeItem(3, hourlyToday)];
-    const now = new Date('2024-06-20T10:30:00'); // hour = 10
-    const result = computeOverviewStats(data, '2024-06-20', now);
+    const result = computeOverviewStats(data, 10);
     expect(result.lastHour).toBe(8); // 4 + 4
-    expect(result.isToday).toBe(true);
   });
 
   it('sets lastHour to 0 for past dates', () => {
     const hourlyPast = Array(24).fill(5) as number[];
     const data = [makeItem(120, hourlyPast)];
-    const now = new Date('2024-06-20T10:00:00');
-    const result = computeOverviewStats(data, '2024-06-19', now);
+    const result = computeOverviewStats(data, null);
     expect(result.lastHour).toBe(0);
-    expect(result.isToday).toBe(false);
+  });
+});
+
+describe('currentHourIn', () => {
+  const now = new Date('2026-06-20T22:30:00Z');
+
+  it('returns the hour in the given timezone, not the browser one', () => {
+    expect(currentHourIn('Europe/Helsinki', now)).toBe(1);
+    expect(currentHourIn('America/New_York', now)).toBe(18);
   });
 
-  it('correctly identifies today vs past date', () => {
-    const now = new Date('2024-06-20T08:00:00');
-    expect(computeOverviewStats([], '2024-06-20', now).isToday).toBe(true);
-    expect(computeOverviewStats([], '2024-06-19', now).isToday).toBe(false);
+  it('reports midnight as 0', () => {
+    expect(currentHourIn('Europe/Paris', new Date('2026-06-20T22:00:00Z'))).toBe(0);
+  });
+
+  it('falls back to the browser hour for an unknown timezone', () => {
+    expect(currentHourIn('', now)).toBe(now.getHours());
+    expect(currentHourIn('Not/AZone', now)).toBe(now.getHours());
   });
 });
 
@@ -226,5 +231,32 @@ describe('computeConfidenceColor', () => {
 
   it('returns a valid hsl string', () => {
     expect(computeConfidenceColor(75)).toMatch(/^hsl\(\d+, \d+%, \d+%\)$/);
+  });
+});
+
+describe('computePeakHour', () => {
+  it('returns the hour with the highest count', () => {
+    const hourly = [0, 0, 3, 9, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    expect(computePeakHour(hourly, 23)).toBe(3);
+  });
+
+  it('resolves ties to the earliest hour', () => {
+    const hourly = [0, 5, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    expect(computePeakHour(hourly, 23)).toBe(1);
+  });
+
+  it('ignores hours past maxHour', () => {
+    // The real peak is at 20:00, but on "today" at 06:00 only 0..6 are rendered.
+    const hourly = [0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 99, 0, 0, 0];
+    expect(computePeakHour(hourly, 6)).toBe(4);
+  });
+
+  it('returns null when nothing was detected in range', () => {
+    expect(computePeakHour(new Array(24).fill(0), 23)).toBeNull();
+    expect(computePeakHour([], 23)).toBeNull();
+  });
+
+  it('does not read past the end of a short array', () => {
+    expect(computePeakHour([0, 0, 7], 23)).toBe(2);
   });
 });

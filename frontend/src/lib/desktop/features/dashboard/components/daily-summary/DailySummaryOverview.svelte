@@ -14,17 +14,16 @@
 
   interface Props {
     data: DailySpeciesSummary[];
-    selectedDate: string;
-    /** Optional weather stat appended to the bar (current conditions on mobile today). */
-    weatherStat?: StatItem;
+    /** Current hour on the server when today is shown, null for a past day. */
+    currentHour: number | null;
   }
 
-  let { data, selectedDate, weatherStat }: Props = $props();
+  let { data, currentHour }: Props = $props();
 
-  const stats = $derived(computeOverviewStats(data, selectedDate));
+  const stats = $derived(computeOverviewStats(data, currentHour));
 
-  // Base three stats, plus "new species" when any are new today, plus the
-  // optional weather stat. Built dynamically so absent stats leave no divider.
+  // Base three stats, plus "new species" when any are new today. Built
+  // dynamically so an absent new-species stat leaves no divider.
   const barStats = $derived.by(() => {
     const items: StatItem[] = [
       { icon: Activity, count: stats.total, label: 'detections' },
@@ -34,13 +33,10 @@
     if (stats.newSpecies > 0) {
       items.push({
         icon: Star,
-        iconClass: 'text-[var(--color-warning)]',
+        iconClass: 'text-[var(--text-warning)]',
         count: stats.newSpecies,
         label: 'new',
       });
-    }
-    if (weatherStat) {
-      items.push(weatherStat);
     }
     return items;
   });
