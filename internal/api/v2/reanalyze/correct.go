@@ -20,13 +20,14 @@ package reanalyze
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
-	"gorm.io/gorm"
 
 	"github.com/tphakala/birdnet-go/internal/classifier"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/entities"
@@ -41,14 +42,6 @@ import (
 // detached from the request, so without its own deadline a stalled database
 // would hold the response open with nothing left to cancel it.
 const correctionNoteTimeout = 5 * time.Second
-
-const (
-	// taxonomicClassAves and taxonomicClassChiroptera are the v2 taxonomic
-	// classes a newly created label gets for a bird or a bat model
-	// (entities.DefaultTaxonomicClasses seeds both).
-	taxonomicClassAves       = "Aves"
-	taxonomicClassChiroptera = "Chiroptera"
-)
 
 // CorrectSpeciesRequest is the JSON body of
 // POST /api/v2/detections/:id/correct-species.
@@ -190,7 +183,8 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 	}
 
 	if err := c.writeSpeciesCorrectionV2(ctx.Request().Context(), uint(noteID),
-		existing.Species.ScientificName, req.ScientificName, chosen.ToDetectionModelInfo(),
+		existing.Species.ScientificName, req.ScientificName,
+		speciesOffer(bn.ModelSpecies().ScientificName, req.ScientificName),
 	); err != nil {
 		c.logFailure(ctx, "Species correction failed",
 			logger.String("detection_id", idStr),
@@ -207,7 +201,7 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 				"Failed to correct species: detection is locked", http.StatusConflict)
 		case errors.Is(err, repository.ErrDetectionNotFound):
 			return c.HandleError(ctx, err, "Detection not found", http.StatusNotFound)
-		case errors.Is(err, repository.ErrModelNotFound), errors.Is(err, repository.ErrLabelNotFound):
+		case errors.Is(err, repository.ErrLabelNotFound):
 			return c.HandleError(ctx, err,
 				"The chosen model does not know this species; cannot apply correction",
 				http.StatusBadRequest)
@@ -283,11 +277,8 @@ func (c *Handler) CorrectDetectionSpecies(ctx echo.Context) error {
 // marks the detection reviewed, atomically and behind the lock guard. For the
 // species the detection already has it writes nothing, so the review is saved here.
 //
-// ChangeSpecies refuses a species no model has a label for. v2 labels are created
-// at save time, so a species the chosen model has predicted but never persisted has
-// none yet, which is precisely the interesting correction. The caller has checked it
-// against the chosen model's vocabulary, so its label is created and the change is
-// tried again.
+// The detection's model may have no label for the species yet, which is precisely
+// the interesting correction. ChangeSpecies then creates it from offer.
 //
 // The repositories are constructed here because the v2only datastore's own are
 // unexported. Their constructors take a plain *gorm.DB.
@@ -295,7 +286,7 @@ func (c *Handler) writeSpeciesCorrectionV2(
 	ctx context.Context,
 	noteID uint,
 	current, scientific string,
-	model detection.ModelInfo,
+	offer *repository.SpeciesOffer,
 ) error {
 	if c.V2Manager == nil {
 		return fmt.Errorf("v2 schema is active but no v2 manager is wired")
@@ -312,14 +303,7 @@ func (c *Handler) writeSpeciesCorrectionV2(
 	isMySQL := c.V2Manager.IsMySQL()
 	detRepo := repository.NewDetectionRepository(db, nil, useV2Prefix, isMySQL)
 
-	err := detRepo.ChangeSpecies(ctx, noteID, scientific)
-	if errors.Is(err, repository.ErrLabelNotFound) {
-		if err := createSpeciesLabel(ctx, db, useV2Prefix, isMySQL, scientific, model); err != nil {
-			return err
-		}
-		err = detRepo.ChangeSpecies(ctx, noteID, scientific)
-	}
-	if err != nil {
+	if err := detRepo.ChangeSpecies(ctx, noteID, scientific, offer); err != nil {
 		return fmt.Errorf("v2 species change failed: %w", err)
 	}
 	if !sameSpecies(current, scientific) {
@@ -334,56 +318,29 @@ func (c *Handler) writeSpeciesCorrectionV2(
 	return nil
 }
 
-// createSpeciesLabel creates the label of a species for the model that suggested it.
-func createSpeciesLabel(ctx context.Context, db *gorm.DB, useV2Prefix, isMySQL bool, scientific string, model detection.ModelInfo) error {
-	// Every enabled model is registered at startup via
-	// datastore.Interface.EnsureModelRegistered, so a plain lookup is correct
-	// here: a miss means the operator picked a model this database has never
-	// seen, which is a 400, not a row to create.
-	aiModel, err := repository.NewModelRepository(db, nil, useV2Prefix, isMySQL).
-		GetByNameVersionVariant(ctx, model.Name, model.Version, model.Variant)
-	if err != nil {
-		return fmt.Errorf("v2 ai_models lookup failed: %w", err)
-	}
-	speciesType, err := repository.NewLabelTypeRepository(db, nil, useV2Prefix).GetOrCreate(ctx, entities.LabelTypeSpecies)
-	if err != nil {
-		return fmt.Errorf("v2 label_types lookup failed: %w", err)
-	}
-	// A newly created label takes the taxonomic class the save path gives a label
-	// from this model type (repository.ConvertToV2Detection): Aves for a bird
-	// model, Chiroptera for a bat model, none for a multi-taxa model such as
-	// Perch, whose labels span birds, frogs and insects.
-	var classID *uint
-	if className := taxonomicClassForModelType(aiModel.ModelType); className != "" {
-		class, classErr := repository.NewTaxonomicClassRepository(db, nil, useV2Prefix).GetByName(ctx, className)
-		if classErr == nil && class != nil {
-			classID = &class.ID
+// speciesOffer lists the loaded models that can classify a species, each with its own
+// spelling of the name, so a label ChangeSpecies creates is the one a later detection
+// by that model uses. The order is fixed because the first model names the label when
+// the detection's own model does not know the species. nameOf is
+// ModelSpecies.ScientificName.
+func speciesOffer(nameOf func(modelID, key string) (string, bool), scientificName string) *repository.SpeciesOffer {
+	key := speciesindex.CanonicalKey(strings.TrimSpace(scientificName))
+	offer := &repository.SpeciesOffer{}
+	for _, id := range slices.Sorted(maps.Keys(classifier.ModelRegistry)) {
+		if name, ok := nameOf(id, key); ok {
+			offer.Models = append(offer.Models, repository.OfferedModel{
+				Model:          classifier.DetectionModelInfoForID(id),
+				ScientificName: name,
+			})
 		}
 	}
-	if _, err := repository.NewLabelRepository(db, nil, useV2Prefix, isMySQL).
-		GetOrCreate(ctx, scientific, aiModel.ID, speciesType.ID, classID); err != nil {
-		return fmt.Errorf("v2 labels lookup failed: %w", err)
-	}
-	return nil
+	return offer
 }
 
 // sameSpecies reports whether two scientific names stand for one species, compared
 // as ChangeSpecies does, so an older name of a species is not another species.
 func sameSpecies(a, b string) bool {
 	return speciesindex.CanonicalKey(strings.TrimSpace(a)) == speciesindex.CanonicalKey(strings.TrimSpace(b))
-}
-
-// taxonomicClassForModelType returns the taxonomic class name the save path
-// assigns to a new label from a model of this type, or "" for none.
-func taxonomicClassForModelType(t entities.ModelType) string {
-	switch t {
-	case entities.ModelTypeBird:
-		return taxonomicClassAves
-	case entities.ModelTypeBat:
-		return taxonomicClassChiroptera
-	default:
-		return ""
-	}
 }
 
 // speciesKnownToModel reports whether the loaded model can classify scientificName.

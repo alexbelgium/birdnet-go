@@ -74,7 +74,7 @@ Fill in the **Name** field for the source. Save stays disabled until the source 
 
 ### Which microphone should I use?
 
-See [Recommended Hardware](hardware.md). Popular community choices: a Clippy/Primo EM272 capsule on a cheap USB sound card for birds, and an AudioMoth (in USB-mic firmware) for bats and ultrasonic work. Keep the mic out of direct rain and protect it from insects; the AudioMoth case is splashproof, not waterproof.
+See [Recommended Hardware](hardware.md) for general setups and [Ultrasonic Microphones](ultrasonic-microphones.md) for bat detection options. Popular community choices: a Clippy/Primo EM272 capsule on a cheap USB sound card for birds, and an AudioMoth (in USB-mic firmware), Dodotronic UltraMic, Vleermic 384kHz, or a 192 kHz XLR setup for bats and ultrasonic work. Keep the mic out of direct rain and protect it from insects; the AudioMoth case is splashproof, not waterproof.
 
 ### Can I save recordings to an external USB drive?
 
@@ -133,15 +133,15 @@ Point BirdNET-Go at `rtsp://<pi-ip>:8554/stream`. Prefer lossless PCM (`pcm_s16b
 
 ## Models and detection (multi-model)
 
-See the [Detection Pipeline](detection-pipeline.md) for how audio flows through multiple models.
+See [AI Models and Classifiers](models.md) for a model guide and hardware sizing, and [Detection Pipeline](detection-pipeline.md) for how audio flows through multiple models.
 
 ### What models are available and how do I use more than one?
 
-BirdNET-Go ships with **BirdNET v2.4** (the built-in, lightest model). From **Settings > Analysis > Models** you can also install **BirdNET+ v3.0**, **Google Perch v2** (a much larger multi-taxa model), **BattyBirdNET** (regional bat classifiers), and **BSG-BAT**. After installing a model, go to **Settings > Audio** and assign which models each source runs. One source can run several models, and detections of the same species from different models are merged, so cross-model agreement makes a detection more trustworthy.
+BirdNET-Go ships with **BirdNET v2.4** (built-in, lightest model). From the in-app **Model Gallery** (**Settings > Analysis > Models**) you can install **BirdNET+ v3.0** (recommended for most users; requires BirdNET-Go `20261122` or later), **Google Perch v2** (a large multi-taxa model), **BattyBirdNET** (regional bat classifiers), and **BSG-BAT**. A Raspberry Pi 4B can comfortably run BirdNET+ v3.0 or Google Perch v2, and a Raspberry Pi 5 can run BirdNET v2.4, BirdNET+ v3.0, and Google Perch v2 simultaneously. After installing a model, follow the prompt or go to **Settings > Audio** to assign which models each source runs. One source can run several models, and detections of the same species from different models are merged, so cross-model agreement makes a detection more trustworthy.
 
 ### Should I run Perch on its own?
 
-No. Run **BirdNET v2.4 and Perch together** on the same source. Perch produces lower confidence values, so running it alone gives far fewer detections unless you lower your confidence threshold (the UI suggests around `0.5` for Perch-only). Together, the two models complement each other and cross-model agreement reduces false positives.
+Running **Google Perch v2 alongside BirdNET+ v3.0 or BirdNET v2.4** on the same source is recommended. Perch produces lower confidence values, so running it alone gives far fewer detections unless you lower its confidence threshold (around `0.5` is a common starting point). Together, the models complement each other and cross-model agreement reduces false positives.
 
 ### I enabled Perch and now I get fewer detections, or rarity shows "very rare" for everything
 
@@ -170,7 +170,7 @@ birdnet:
 
 ### How do I do bat detection?
 
-Bats need an **ultrasonic-capable mic** (e.g. an AudioMoth) capturing at **96 kHz or higher** (192 kHz recommended for BattyBirdNET; 192 kHz minimum and 384 kHz recommended for BSG-BAT), and it is **Linux only** (high-rate exclusive sound-card mode). Install a regional BattyBirdNET model or BSG-BAT and assign it to that source. Bats only run at night by default, and clips with no bat-like ultrasonic activity (no ultrasonic energy, or only broadband clicks and rustling) are flagged **"Unlikely"**. Flagged detections are saved by default; turning on **Discard Unlikely Detections** in the bat settings drops them instead, and dropped detections cannot be recovered. Bat spectrograms render at the clip's own sample rate and show up to half of it (a 192 kHz clip shows 0 to 96 kHz, a 384 kHz clip 0 to 192 kHz), so you can check a call in the detection view. Bat clips above 48 kHz are always saved losslessly at their full sample rate using **FLAC** (default) or **WAV** (`realtime.audio.export.ultrasonictype`), since lossy formats cannot store ultrasonic content; see [Audio Formats](audio-formats.md). You can download a clip and open it in a tool like Audacity.
+Bats need an **ultrasonic-capable mic** (see [Ultrasonic Microphones](ultrasonic-microphones.md) for USB and XLR options) capturing at **96 kHz or higher** (192 kHz recommended for BattyBirdNET; 192 kHz minimum and 384 kHz recommended for BSG-BAT), and it is **Linux only** (high-rate exclusive sound-card mode). Install a regional BattyBirdNET model or BSG-BAT and assign it to that source. Bats only run at night by default, and clips with no bat-like ultrasonic activity (no ultrasonic energy, or only broadband clicks and rustling) are flagged **"Unlikely"**. Flagged detections are saved by default; turning on **Discard Unlikely Detections** in the bat settings drops them instead, and dropped detections cannot be recovered. Bat spectrograms render at the clip's own sample rate and show up to half of it (a 192 kHz clip shows 0 to 96 kHz, a 384 kHz clip 0 to 192 kHz), so you can check a call in the detection view. Bat clips above 48 kHz are always saved losslessly at their full sample rate using **FLAC** (default) or **WAV** (`realtime.audio.export.ultrasonictype`), since lossy formats cannot store ultrasonic content; see [Audio Formats](audio-formats.md). You can download a clip and open it in a tool like Audacity.
 
 ### Where did the Sensitivity and Overlap settings go?
 

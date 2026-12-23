@@ -2,16 +2,20 @@
 
 BirdNET-Go is an application inspired by BirdNET-Pi and BirdNET Analyzer. It aims to be a high-performance and easy-to-deploy alternative to both of these.
 
+## Powered by BirdNET
+
+BirdNET-Go is an independent project and is not BirdNET. It is powered by [BirdNET](https://birdnet.cornell.edu/) models developed by the [BirdNET team](https://github.com/birdnet-team) at the K. Lisa Yang Center for Conservation Bioacoustics at the Cornell Lab of Ornithology in collaboration with Chemnitz University of Technology.
+
 ## BirdNET-Go Features
 
-- Multi-model audio analysis: built-in BirdNET v2.4 plus installable ONNX models (BirdNET+ v3.0, Google Perch v2, BattyBirdNET regional bat classifiers, BSG-BAT, and BirdNET Geomodel v3.0)
+- Multi-model audio analysis: built-in BirdNET v2.4 plus a variety of audio classifiers available in the in-app model gallery (including BirdNET+ v3.0, Google Perch v2, BattyBirdNET, BSG-BAT, and BirdNET Geomodel v3.0)
 - 24/7 real-time analysis of soundcard capture and RTSP / network audio streams
 - Real-time analysis output compatible with OBS chat log input for wildlife streams
 - BirdWeather API support for real-time analysis
 - Analysis output options: SQLite or MySQL/MariaDB database
 - Localized species labels, with extensive language support (over 40 languages)
 - Runs on Windows, Linux (including Raspberry Pi), and macOS
-- Minimal runtime dependencies; release archives bundle the TensorFlow Lite C and ONNX Runtime libraries, and the BirdNET v2.4 model is embedded in the executable
+- Minimal runtime dependencies; release archives bundle the required inference libraries, and the BirdNET v2.4 model is embedded in the executable
 - Web dashboard with visualization capabilities
 - Weather integration through OpenWeather or Yr.no
 - MQTT support for IoT integration
@@ -37,7 +41,7 @@ For 24/7 real-time detection, the Raspberry Pi 3B+ is more than sufficient. It c
 
 See the [Recommended Hardware](hardware.md) document for detailed recommendations on hardware for optimal performance, especially regarding the web interface and advanced features.
 
-Note: TPU accelerators such as Coral.AI are not supported due to incompatibility with the BirdNET tflite model.
+Note: TPU accelerators such as Coral.AI are not supported due to incompatibility with the BirdNET model.
 
 ## Installation
 
@@ -1108,19 +1112,25 @@ realtime:
 ```yaml
 realtime:
   modelconsensus:
-    allspecies: false # Require consensus for every species
-    listedspecies: true # Require consensus for the species listed below
-    species: ["Parus major"] # Scientific names recommended
-    minmodels: 2 # Agreeing models required, 2 to 4
-    alleligible: false # Require every eligible model instead of minmodels
     debug: false # Log each consensus discard at info level
+    rules:
+      # - minmodels: 2 # Every species: at least 2 agreeing models, 2 to 4
+      #   alleligible: false # Require every eligible model instead of minmodels
+      - species: ["Fulica atra"] # Scientific names recommended
+        models: [perch_v2] # Detections heard only by Perch need a second model
 ```
 
-- Discards a detection unless at least `minmodels` distinct models of its taxon group detected it within the detection window. Bird and bat models are counted separately, and BirdNET 2.4 and 3.0 count as separate models
-- A model is eligible only if it can classify the species, is not excluded by the range filter for it, and has scored all the audio the agreeing models heard. A model that is still behind in processing is not counted as eligible until it catches up. The requirement is capped at the number of eligible models, so a species that only one model can detect is never blocked
-- `alleligible` requires every eligible model to agree, whatever `minmodels` is
-- A model that knows a species but rarely scores it above its threshold blocks it, so start with `listedspecies` for the species you want to confirm
+- Each rule has `species`, `models`, and, for rules without `models`, `minmodels` and `alleligible`. A detection is checked against every rule that covers its species and is discarded when any of them fails. No rules means the filter is off
+- Leaving `species` out, or writing `species: []`, covers every species. An empty `models` list means any model
+- A rule without `models` discards a detection unless at least `minmodels` distinct models of its taxon group detected it within the detection window. `alleligible` requires every eligible model to agree, whatever `minmodels` is. Bird and bat models are counted separately, and BirdNET 2.4 and 3.0 count as separate models
+- A rule with `models` discards a detection that was heard only by the listed models, when an eligible model outside the list exists. It needs a second model from outside the list. Leave `minmodels` and `alleligible` unset on such a rule
+- Model names are the config IDs used in `models.enabled`, such as `perch_v2` or `birdnet`
+- A model is eligible only if it can classify the species, is not excluded by the range filter for it, and has scored all the audio the agreeing models heard. A model that is still behind in processing is not counted as eligible until it catches up
+- A rule that cannot be satisfied lets the detection pass: a model that was removed, disabled or unloaded, a model that does not analyse the audio source, no eligible model outside the list, and a model name this version does not know (it is kept and ignored) all fail open. A rule with a `minmodels` is also capped at the number of eligible models, so a species that only one model can detect is never blocked
+- A model that knows a species but rarely scores it above its threshold blocks it, so start with rules for the species you want to confirm
 - List entries are best written as scientific names in `config.yaml`: a common name stops matching after a locale change. The settings API converts the entries it can resolve to scientific names
+- With `debug: true`, a discard names the failed rule by its 0-based position in `rules`
+- The old `allspecies` and `listedspecies` settings are converted to one rule on first start with this version
 - Detections from audio sources that give no capture timestamps are not filtered
 - The filter is off by default and has no settings page yet; use `config.yaml` or the settings API
 
