@@ -17,7 +17,7 @@ describe('fork bat thresholds', () => {
       batDetect2: { threshold: 0, modelPath: '/model.onnx' },
     });
     renderTyped(BatModelThresholds);
-    const checkbox = screen.getByRole('checkbox', { name: /BatDetect2/ });
+    const checkbox = screen.getByRole('switch', { name: /BatDetect2/ });
     const input = screen.getByRole('spinbutton', { name: /BatDetect2/ });
     expect(input).toBeDisabled();
     expect(input).toHaveValue(0.7);
@@ -37,7 +37,7 @@ describe('fork bat thresholds', () => {
     settingsActions.updateSection('bat', { threshold: 0 });
     settingsActions.updateSection('forkModels', { batDetect2: { threshold: 0 } });
     renderTyped(BatModelThresholds);
-    await fireEvent.click(screen.getByRole('checkbox', { name: /BatDetect2/ }));
+    await fireEvent.click(screen.getByRole('switch', { name: /BatDetect2/ }));
     expect(get(settingsStore).formData.forkModels?.batDetect2?.threshold).toBeGreaterThan(0);
   });
   it('edits the BatSpot threshold without dropping its model paths', async () => {

@@ -30,7 +30,8 @@ func persistMigration(settings *Settings, label string) {
 // MigrateLegacyForkBSGBat moves the fork's pre-upstream BSG-BAT settings into
 // the native upstream section. Explicit native values win when both forms are
 // present. The old backgroundmax field has no upstream equivalent and is left
-// behind when the migrated settings are persisted.
+// behind when the migrated settings are persisted. The native threshold has a
+// registered default, which IsSet counts as set, so it is looked up in the file.
 func (s *Settings) MigrateLegacyForkBSGBat() bool {
 	migrated := false
 	if !viper.IsSet("bsgbat.modelpath") && viper.IsSet("forkmodels.bsgbat.modelpath") {
@@ -41,7 +42,7 @@ func (s *Settings) MigrateLegacyForkBSGBat() bool {
 		s.BSGBat.LabelPath = viper.GetString("forkmodels.bsgbat.labelpath")
 		migrated = true
 	}
-	if !viper.IsSet("bsgbat.threshold") && viper.IsSet("forkmodels.bsgbat.threshold") {
+	if !viper.InConfig("bsgbat.threshold") && viper.IsSet("forkmodels.bsgbat.threshold") {
 		s.BSGBat.Threshold = viper.GetFloat64("forkmodels.bsgbat.threshold")
 		if s.BSGBat.Threshold == 0 {
 			s.BSGBat.Threshold = s.Bat.Threshold

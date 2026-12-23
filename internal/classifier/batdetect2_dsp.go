@@ -22,9 +22,11 @@ const (
 	batDetect2PCENTimeConstant = 0.4
 	batDetect2PCENSmoothingHop = 512
 	batDetect2OutputFrameRate  = 1000
-	// batDetect2TileStride is the advance between model tiles: half a tile, so
-	// every column but the outermost has a tile that gives it context both sides.
-	batDetect2TileStride = batDetect2TileWidth / 2
+	// batDetect2TileStride is the longest advance between model tiles. Two tiles
+	// share 96 columns or more, so a column at a seam has at least 48 ms of
+	// context on both sides. A shorter advance costs a whole inference more per
+	// window for about the same detections (185 recordings compared).
+	batDetect2TileStride = batDetect2TileWidth - 96
 	// batDetect2EdgeColumns is how many columns (1 ms each) at each end of the
 	// window are ignored for peaks. The network has no context past the window
 	// edge, and live windows overlap by 50%, so a call there is scored in the
@@ -155,18 +157,19 @@ func batDetect2NMS(detection []float32, height, width, copyWidth int) []batDetec
 }
 
 // batDetect2TileStarts returns the start columns of the model tiles covering an
-// image of the given width: every batDetect2TileStride columns, with a last
-// tile aligned to the right edge.
+// image of the given width: evenly spaced from edge to edge, as few as
+// batDetect2TileStride allows.
 func batDetect2TileStarts(width int) []int {
-	if width <= batDetect2TileWidth {
+	last := width - batDetect2TileWidth
+	if last <= 0 {
 		return []int{0}
 	}
-	last := width - batDetect2TileWidth
-	starts := make([]int, 0, last/batDetect2TileStride+2)
-	for s := 0; s < last; s += batDetect2TileStride {
-		starts = append(starts, s)
+	steps := (last + batDetect2TileStride - 1) / batDetect2TileStride
+	starts := make([]int, steps+1)
+	for i := range starts {
+		starts[i] = last * i / steps
 	}
-	return append(starts, last)
+	return starts
 }
 
 // batDetect2DropEdgePeaks removes peaks within batDetect2EdgeColumns of either
