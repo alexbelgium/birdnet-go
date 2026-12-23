@@ -1,7 +1,10 @@
 <!-- Per-species actions: toggle confirmed / include / exclude, delete. -->
 <script lang="ts">
+  /* global ResizeObserver */
   import { EllipsisVertical, Trash2 } from '@lucide/svelte';
   import { t } from '$lib/i18n';
+  import { portal } from '$lib/utils/portal';
+  import { computeAnchorPosition, applyAnchorPosition } from '$lib/utils/anchorPosition';
   import { toastActions } from '$lib/stores/toast';
   import type { MembershipKind } from '../types';
   import type { WorkspaceData } from '../workspaceData.svelte';
@@ -16,9 +19,12 @@
   let { row, data, onDelete }: Props = $props();
 
   let open = $state(false);
-  let container: HTMLDivElement | undefined = $state();
+  let trigger: HTMLButtonElement | undefined = $state();
+  let menu: HTMLUListElement | undefined = $state();
   const menuId = `species-actions-${Math.random().toString(36).slice(2, 10)}`;
 
+  /** Gap in px between the trigger and the menu. */
+  const MENU_OFFSET = 4;
   const KINDS: MembershipKind[] = ['confirmed', 'included', 'excluded'];
   const loaded = $derived(data.status.memberships === 'ready');
 
@@ -38,28 +44,55 @@
     }
   }
 
+  // The table scrolls sideways, which would clip a menu inside it, so the menu lives in
+  // the body and is anchored to its trigger, like the shared ActionMenu.
+  function place() {
+    if (!trigger || !menu) return;
+    applyAnchorPosition(
+      menu,
+      computeAnchorPosition({
+        triggerRect: trigger.getBoundingClientRect(),
+        floatingHeight: menu.offsetHeight,
+        floatingWidth: menu.offsetWidth,
+        offset: MENU_OFFSET,
+        align: 'end',
+      })
+    );
+  }
+
   $effect(() => {
-    if (!open) return;
-    const close = (event: Event) => {
-      if (
-        event instanceof KeyboardEvent
-          ? event.key === 'Escape'
-          : !container?.contains(event.target as Node)
-      ) {
+    if (!open || !menu) return;
+    const onClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (target instanceof Node && !trigger?.contains(target) && !menu?.contains(target)) {
         open = false;
       }
     };
-    document.addEventListener('click', close);
-    document.addEventListener('keydown', close);
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      open = false;
+      trigger?.focus();
+    };
+    // Also places it the first time, and again when a loading row comes or goes.
+    const observer = new ResizeObserver(place);
+    observer.observe(menu);
+    document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKeydown);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
     return () => {
-      document.removeEventListener('click', close);
-      document.removeEventListener('keydown', close);
+      observer.disconnect();
+      document.removeEventListener('click', onClick);
+      document.removeEventListener('keydown', onKeydown);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
     };
   });
 </script>
 
-<div class="relative inline-block" bind:this={container}>
+<div class="inline-block">
   <button
+    bind:this={trigger}
     type="button"
     class="btn btn-ghost btn-xs btn-square"
     aria-haspopup="menu"
@@ -72,9 +105,11 @@
   </button>
   {#if open}
     <ul
+      bind:this={menu}
+      use:portal
       id={menuId}
       role="menu"
-      class="absolute right-0 z-[1100] mt-1 w-56 rounded-lg border border-[var(--color-base-300)] bg-[var(--color-base-100)] p-1 shadow-lg"
+      class="fixed z-[1100] w-56 rounded-lg border border-[var(--color-base-300)] bg-[var(--color-base-100)] p-1 shadow-lg"
     >
       {#each KINDS as kind (kind)}
         {@const member = data.isMember(kind, row.scientificName)}

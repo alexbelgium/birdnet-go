@@ -256,6 +256,8 @@ describe('WorkspaceOverview', () => {
     await waitFor(() => expect(rowNames()).toHaveLength(3));
     const menus = screen.getAllByRole('button', { name: 'speciesWorkspace.actions.menu' });
     await fireEvent.click(menus[0]);
+    // Outside the table, whose sideways scroll would clip it.
+    expect(screen.getByRole('table')).not.toContainElement(screen.getByRole('menu'));
     const toggle = screen.getAllByRole('menuitemcheckbox')[0];
     expect(toggle).toHaveAttribute('aria-disabled', 'true');
     await fireEvent.click(toggle);
