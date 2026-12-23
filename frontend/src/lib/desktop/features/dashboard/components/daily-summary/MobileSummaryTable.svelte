@@ -545,16 +545,17 @@
     box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--color-base-content) 7%, transparent);
     font: inherit;
 
-    /* The full species list is rendered — no "show all" cap — so skip layout and
-       paint for the rows that are off screen.
+    /* Every species received is rendered (the "Max Number of Species" setting is the
+       only cap), so skip layout and paint for the rows that are off screen.
        contain-intrinsic-size sizes the CONTENT box, so it matches a skipped row's
        real height only while the row has no vertical padding and its content fits
        inside --row-h. Get that wrong and every skipped row is mis-measured,
        shifting .mobile-summary-table's offsetHeight — which is exactly what the
        header-pin $effect clamps against, so the pinned header stops in the wrong
-       place. Both values read --row-h so they cannot drift apart. */
+       place. Both values read --row-h so they cannot drift apart. No "auto": it would
+       keep a row's last height, which is wrong after a rotation. */
     content-visibility: auto;
-    contain-intrinsic-size: auto var(--row-h);
+    contain-intrinsic-size: var(--row-h);
     color: var(--color-base-content);
     cursor: pointer;
     border: none;

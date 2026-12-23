@@ -1,5 +1,4 @@
 import type { DailySpeciesSummary } from '$lib/types/detection.types';
-import { getLocalDateString } from '$lib/utils/date';
 import { safeArrayAccess } from '$lib/utils/security';
 import { resolveNoveltyCategory } from './noveltyCategory';
 
@@ -120,41 +119,53 @@ export function computePeakHour(hourlyCounts: number[], maxHour: number): number
   return peakHour;
 }
 
+/**
+ * Current hour (0-23) in the server's timezone, which is the clock the hourly
+ * counts use. Falls back to the browser's hour while the timezone is unknown.
+ */
+export function currentHourIn(timezone: string, now: Date = new Date()): number {
+  if (!timezone) return now.getHours();
+  try {
+    const hour = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).format(now);
+    return parseInt(hour, 10);
+  } catch {
+    return now.getHours();
+  }
+}
+
 export interface OverviewStats {
   total: number;
   lastHour: number;
   speciesCount: number;
   /** Species new in any tracked period (lifetime / year / season). */
   newSpecies: number;
-  isToday: boolean;
 }
 
 /**
  * Computes summary stats for the overview bar.
- * lastHour reflects the current clock hour and is 0 for past dates.
+ * lastHour reflects currentHour, which is null for past dates (0 detections).
  * newSpecies counts species flagged new in any period (see resolveNoveltyCategory).
  */
 export function computeOverviewStats(
   data: DailySpeciesSummary[],
-  selectedDate: string,
-  now: Date = new Date()
+  currentHour: number | null
 ): OverviewStats {
-  const isToday = selectedDate === getLocalDateString(now);
-  const currentHour = now.getHours();
-
   let total = 0;
   let lastHour = 0;
   let newSpecies = 0;
   for (const item of data) {
     total += item.count;
-    if (isToday) {
-      const hourCount = safeArrayAccess(item.hourly_counts, currentHour, 0) ?? 0;
-      lastHour += hourCount;
+    if (currentHour !== null) {
+      lastHour += safeArrayAccess(item.hourly_counts, currentHour, 0) ?? 0;
     }
     if (resolveNoveltyCategory(item) !== null) {
       newSpecies++;
     }
   }
 
-  return { total, lastHour, speciesCount: data.length, newSpecies, isToday };
+  return { total, lastHour, speciesCount: data.length, newSpecies };
 }

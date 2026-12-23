@@ -91,6 +91,7 @@ Responsive Breakpoints:
   import SpeciesEbirdLink from './daily-summary/SpeciesEbirdLink.svelte';
   import TaxonFilterDropdown from './daily-summary/TaxonFilterDropdown.svelte';
   import WeatherSvgIcon from '$lib/desktop/components/ui/WeatherSvgIcon.svelte';
+  import { currentHourIn } from '$lib/desktop/features/dashboard/utils/dailySummaryStats';
   import {
     getSpeciesBadgeColor,
     getSpeciesInitials,
@@ -697,12 +698,14 @@ Responsive Breakpoints:
   const isToday = $derived(selectedDate === serverTodayDate);
 
   // Last hour (inclusive) rendered by the hourly mini charts: truncated to the
-  // current hour when viewing today so no empty future bars show. nowTick keeps
-  // it advancing across hour changes and past midnight.
-  const chartMaxHour = $derived.by(() => {
+  // current hour when viewing today so no empty future bars show. The hour is the
+  // server's, like the hourly counts: a browser in an earlier timezone would hide the
+  // latest bars. nowTick keeps it advancing across hour changes and past midnight.
+  const currentHour = $derived.by(() => {
     void nowTick;
-    return isToday ? new Date().getHours() : 23;
+    return isToday ? currentHourIn(serverTimezone) : null;
   });
+  const chartMaxHour = $derived(currentHour ?? 23);
 
   // Desktop: scientific name of the species whose detail card is expanded
   // under its heatmap row, or null. One row at a time, mirroring mobile.
@@ -862,8 +865,8 @@ Responsive Breakpoints:
   const taxonCountsValue = $derived(taxonCounts(data));
   const visibleData = $derived(filterByTaxon(data, taxonFilter));
 
-  // All species sorted by count desc, then latest detection — no limit applied.
-  // Used by MobileSummaryTable to show every detected species.
+  // All received species sorted by count desc, then latest detection. DashboardPage
+  // already requests at most the "Max Number of Species" setting.
   const sortedUnlimited = $derived.by(() => {
     if (visibleData.length === 0) return [];
     return [...visibleData].sort((a: DailySpeciesSummary, b: DailySpeciesSummary) => {
@@ -1112,7 +1115,7 @@ Responsive Breakpoints:
          name and its hourly chart, and 24px gutters were spending a tenth of the
          viewport on whitespace. Desktop keeps p-6. -->
     <div class="p-3 pt-5 md:p-6 md:pt-8">
-      <DailySummaryOverview data={visibleData} {selectedDate} />
+      <DailySummaryOverview data={visibleData} {currentHour} />
 
       {#if isMobileViewport}
         <!-- Mobile compact table (<768px): render ONLY this so phones never
@@ -1186,8 +1189,9 @@ Responsive Breakpoints:
               <div class="species-label-col shrink-0 flex items-center">
                 <span
                   class="text-xs text-[var(--color-base-content)]/60 font-normal whitespace-nowrap"
-                  >{t('dashboard.dailySummary.daylight.label')}</span
                 >
+                  {t('dashboard.dailySummary.daylight.label')}
+                </span>
               </div>
               <DailySummaryStatColumns variant="spacer" />
               <!-- Hourly daylight (desktop) -->

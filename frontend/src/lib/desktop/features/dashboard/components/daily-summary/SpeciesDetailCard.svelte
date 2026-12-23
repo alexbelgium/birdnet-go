@@ -6,15 +6,7 @@
     computePeakHour,
     formatDetectionCount,
   } from '../../utils/dailySummaryStats';
-  import {
-    X,
-    ExternalLink,
-    TrendingUp,
-    TrendingDown,
-    Sunrise,
-    Sunset,
-    BarChart2,
-  } from '@lucide/svelte';
+  import { X, ExternalLink, TrendingUp, Sunrise, Sunset, BarChart2 } from '@lucide/svelte';
   import HourlyMiniChart from './HourlyMiniChart.svelte';
   import SpeciesHistoryModal from './SpeciesHistoryModal.svelte';
   import { buildEbirdUrl, isValidEbirdCode } from '../../utils/dailySummaryStats';
@@ -225,12 +217,11 @@
         </span>
         {#if item.countIncreased === true}
           <TrendingUp class="card-trend trend-up size-3" />
-        {:else if item.countIncreased === false}
-          <TrendingDown class="card-trend trend-down size-3" />
         {/if}
         <span class="card-meta-sep">-</span>
-        <span class="card-conf-val" style:color={computeConfidenceColor(pct)}>{pct}% max conf.</span
-        >
+        <span class="card-conf-val" style:color={computeConfidenceColor(pct)}>
+          {pct}% max conf.
+        </span>
         {#if lastSeen}
           <span class="card-meta-sep">-</span>
           <span class="card-meta-plain">{lastSeen}</span>
@@ -536,10 +527,6 @@
 
   :global(.card-trend.trend-up) {
     color: #22c55e;
-  }
-
-  :global(.card-trend.trend-down) {
-    color: #f87171;
   }
 
   .card-stats {
