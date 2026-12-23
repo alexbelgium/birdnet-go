@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderTyped } from '../../../test/render-helpers';
 import { get } from 'svelte/store';
@@ -105,6 +105,23 @@ describe('SearchSettings', () => {
 
     cleanup();
     expect(get(hasUnsavedChanges)).toBe(false);
+  });
+
+  it('discards edits left behind by a save that ends after the page closed', async () => {
+    let finishSave: (() => void) | undefined;
+    vi.spyOn(settingsActions, 'whenIdle').mockReturnValue(
+      new Promise<void>(resolve => (finishSave = resolve))
+    );
+    load({ ebird: { enabled: true, apiKey: 'key', cacheTTL: 24, locale: 'en' } });
+    renderTyped(SearchSettings);
+    settingsStore.update(state => ({ ...state, isSaving: true }));
+
+    cleanup();
+    expect(get(hasUnsavedChanges)).toBe(true);
+
+    settingsStore.update(state => ({ ...state, isSaving: false }));
+    finishSave?.();
+    await waitFor(() => expect(get(hasUnsavedChanges)).toBe(false));
   });
 
   it('does not offer the detected FFmpeg version for editing', async () => {

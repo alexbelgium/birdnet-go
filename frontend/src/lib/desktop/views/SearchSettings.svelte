@@ -35,6 +35,7 @@
   import { safeGet } from '$lib/utils/security';
   import { birdweatherTokenProblem } from '$lib/utils/birdweather';
   import { useUnsavedChangesGuard } from '$lib/utils/useUnsavedChangesGuard.svelte';
+  import { isSettingsPath } from '$lib/utils/settingsAlias';
   import { navigation } from '$lib/stores/navigation.svelte';
   import NumberField from '$lib/desktop/components/forms/NumberField.svelte';
   import ToggleField from '$lib/desktop/components/forms/ToggleField.svelte';
@@ -287,10 +288,19 @@
     if (!$settingsStore.dataLoaded && !$settingsStore.isLoading) loadSettings();
 
     return () => {
-      // Other pages read this store, so discarded edits must not stay in it.
-      if (get(hasUnsavedChanges) && !get(settingsStore).isSaving) {
+      // Other pages read this store, so discarded edits must not stay in it. Wait for a
+      // save in flight, which would otherwise send the reset data. A settings page opened
+      // meanwhile owns the edits.
+      if (!get(hasUnsavedChanges)) return;
+      if (!get(settingsStore).isSaving) {
         settingsActions.resetAllSettings();
+        return;
       }
+      void settingsActions.whenIdle().then(() => {
+        if (get(hasUnsavedChanges) && !isSettingsPath(navigation.currentPath)) {
+          settingsActions.resetAllSettings();
+        }
+      });
     };
   });
 
