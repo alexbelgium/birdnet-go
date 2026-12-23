@@ -99,6 +99,13 @@ describe('classifyTaxon', () => {
     expect(classifyTaxon({ scientific_name: 'Astur cooperii' })).toBe('bird'); // ex-Accipiter
   });
 
+  it('classifies species the backend renames under their new genus', () => {
+    // New names from internal/openfauna/data/aliases.json.
+    expect(classifyTaxon({ scientific_name: 'Cnephaeus serotinus' })).toBe('bat'); // Serotine bat
+    expect(classifyTaxon({ scientific_name: 'Leuconotopicus villosus' })).toBe('bird'); // Hairy Woodpecker
+    expect(classifyTaxon({ scientific_name: 'Hesperiphona vespertina' })).toBe('bird'); // Evening Grosbeak
+  });
+
   it('falls back to other for empty or single-token names', () => {
     expect(classifyTaxon({ scientific_name: '' })).toBe('other');
     expect(classifyTaxon({ scientific_name: '   ' })).toBe('other');

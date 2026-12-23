@@ -43,6 +43,7 @@ const BAT_GENERA: ReadonlySet<string> = new Set([
   'hypsugo',
   'nyctalus',
   'eptesicus',
+  'cnephaeus', // renamed from Eptesicus (serotinus, nilssonii)
   'vespertilio',
   'plecotus',
   'barbastella',
