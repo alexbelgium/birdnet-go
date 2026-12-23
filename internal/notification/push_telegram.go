@@ -249,7 +249,7 @@ func extractPublicImageURL(n *Notification) string {
 // The limit applies to the visible text only: Telegram counts characters after
 // entity parsing, so markup, escapes and the link target are free. Text is
 // truncated before escaping so an HTML entity is never split. The link is always
-// complete; the title, then the body, get the remaining space.
+// complete; the title, then the model line, then the body, get the remaining space.
 func buildTelegramCaption(n *Notification, imageURL string) string {
 	remaining := telegramCaptionMaxChars
 
@@ -266,6 +266,16 @@ func buildTelegramCaption(n *Notification, imageURL string) string {
 		caption = ""
 	}
 
+	// The model line is dropped whole when it does not fit beside the title and link.
+	var modelLine string
+	if modelName, ok := n.Metadata["bg_model_name"].(string); ok && modelName != "" {
+		line := "\nModel: " + strings.ToValidUTF8(modelName, "")
+		if size := utf8.RuneCountInString(line); size <= remaining {
+			modelLine = htmlEscape(line)
+			remaining -= size
+		}
+	}
+
 	msg := strings.TrimSpace(n.Message)
 	if imageURL != "" {
 		msg = strings.TrimSpace(strings.ReplaceAll(msg, imageURL, ""))
@@ -274,7 +284,7 @@ func buildTelegramCaption(n *Notification, imageURL string) string {
 	if body := truncateTelegramText(msg, remaining-1); body != "" {
 		caption += "\n" + htmlEscape(body)
 	}
-	return strings.TrimPrefix(caption+link, "\n")
+	return strings.TrimPrefix(caption+modelLine+link, "\n")
 }
 
 // truncateTelegramText shortens s to at most limit characters, ending in an ellipsis

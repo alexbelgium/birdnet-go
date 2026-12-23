@@ -387,6 +387,7 @@ Go templates used in webhook providers follow these rules:
 | `{{.Metadata.bg_latitude}}`           | float64 | 45.123456                       | GPS latitude (0 if not configured)     |
 | `{{.Metadata.bg_longitude}}`          | float64 | -122.987654                     | GPS longitude (0 if not configured)    |
 | `{{.Metadata.bg_location}}`           | string  | "backyard-camera"               | Audio input source name                |
+| `{{.Metadata.bg_model_name}}`         | string  | "BirdNET 2.4"                   | Model that made the detection          |
 
 ### Type Safety in Templates
 

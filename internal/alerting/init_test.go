@@ -16,6 +16,7 @@ import (
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/entities"
 	"github.com/tphakala/birdnet-go/internal/datastore/v2/repository"
 	"github.com/tphakala/birdnet-go/internal/errors"
+	"github.com/tphakala/birdnet-go/internal/events"
 	"github.com/tphakala/birdnet-go/internal/logger"
 	"github.com/tphakala/birdnet-go/internal/notification"
 )
@@ -1188,4 +1189,17 @@ func TestSeedDefaultRules_FailedRepairLeavesRowAndIsLogged(t *testing.T) {
 	assert.True(t, later.BuiltIn, "a failed write does not stop the repair of the next row")
 	assert.Equal(t, []uint{laterID}, repo.updated)
 	assert.Contains(t, logOutput.String(), "failed to repair built-in alert rule")
+}
+
+func TestEnrichFromEventProps_ModelName(t *testing.T) {
+	const modelName = "BirdNET 2.4"
+	props := map[string]any{
+		PropertySpeciesName:   "Eurasian Wren",
+		PropertyEventMetadata: map[string]any{events.DetectionMetadataModelName: modelName},
+	}
+	notif := notification.NewNotification(notification.TypeDetection, notification.PriorityHigh, "title", "message")
+
+	enriched := enrichFromEventProps(notif, notification.TypeDetection, props)
+
+	assert.Equal(t, modelName, enriched.Metadata["bg_model_name"])
 }

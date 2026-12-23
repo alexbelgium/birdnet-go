@@ -220,11 +220,14 @@ func buildTemplateDataFromProps(props map[string]any) *notification.TemplateData
 		imageURL = fmt.Sprintf("%s/api/v2/media/species-image?scientific_name=%s", baseURL, encodedName)
 	}
 
+	modelName, _ := rawMeta[events.DetectionMetadataModelName].(string)
+
 	commonName, _ := props[PropertySpeciesName].(string)
 	daysSinceFirstSeen, _ := props[PropertyDaysSinceFirstSeen].(int)
 	daysSinceLastSeen, _ := props[PropertyDaysSinceLastSeen].(int)
 
 	return &notification.TemplateData{
+		ModelName:          modelName,
 		CommonName:         commonName,
 		ScientificName:     scientificName,
 		Confidence:         confidence,
