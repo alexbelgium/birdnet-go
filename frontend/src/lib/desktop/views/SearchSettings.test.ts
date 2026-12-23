@@ -73,6 +73,15 @@ describe('SearchSettings', () => {
     expect(loadSettings).toHaveBeenCalledTimes(2);
   });
 
+  it('switches a boolean setting', async () => {
+    load({ ebird: { enabled: false, apiKey: '', cacheTTL: 24, locale: 'en' } });
+    renderTyped(SearchSettings);
+
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'ebird enabled' } });
+    await fireEvent.click(screen.getByRole('switch', { name: 'Enabled' }));
+    expect(get(settingsStore).formData.realtime?.ebird?.enabled).toBe(true);
+  });
+
   it('names a text setting for assistive technology', async () => {
     load({ ebird: { enabled: false, apiKey: '', cacheTTL: 24, locale: 'en' } });
     renderTyped(SearchSettings);

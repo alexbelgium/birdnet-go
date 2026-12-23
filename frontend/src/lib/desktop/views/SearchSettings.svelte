@@ -36,11 +36,12 @@
   import { birdweatherTokenProblem } from '$lib/utils/birdweather';
   import { useUnsavedChangesGuard } from '$lib/utils/useUnsavedChangesGuard.svelte';
   import { navigation } from '$lib/stores/navigation.svelte';
-  import Checkbox from '$lib/desktop/components/forms/Checkbox.svelte';
   import NumberField from '$lib/desktop/components/forms/NumberField.svelte';
+  import ToggleField from '$lib/desktop/components/forms/ToggleField.svelte';
   import TextInput from '$lib/desktop/components/forms/TextInput.svelte';
   import EmptyState from '$lib/desktop/components/ui/EmptyState.svelte';
-  import LoadingSpinner from '$lib/desktop/components/ui/LoadingSpinner.svelte';
+  import Skeleton from '$lib/desktop/components/ui/Skeleton.svelte';
+  import SkeletonStatus from '$lib/desktop/components/ui/SkeletonStatus.svelte';
 
   // ---------------------------------------------------------------------------
   // Types
@@ -60,6 +61,8 @@
   }
 
   const MAX_RESULTS = 100;
+  /** Placeholder rows shown while the settings load for the first time. */
+  const SKELETON_ROWS = 3;
 
   // Top-level keys that are not user-facing settings; never indexed.
   const META_KEYS = new Set([
@@ -402,13 +405,12 @@
           </button>
           <span
             id="apply-help"
-            class="text-xs"
-            class:opacity-70={!hasChanges || saving}
-            style:color={blockedByValidation && !saving
-              ? 'var(--text-error)'
+            class="text-xs {blockedByValidation && !saving
+              ? 'text-[var(--text-error)]'
               : hasChanges && !saving
-                ? 'var(--color-warning)'
-                : 'var(--color-base-content)'}
+                ? 'text-[var(--text-warning)]'
+                : 'text-[var(--color-base-content)]'}"
+            class:opacity-70={!hasChanges || saving}
             role="status"
             aria-live="polite"
           >
@@ -451,11 +453,15 @@
           <button type="button" class="btn btn-primary" onclick={loadSettings}>Try again</button>
         </div>
       {:else if !ready}
-        <div class="flex flex-col items-center gap-3 py-12">
-          <LoadingSpinner size="lg" />
-          <p class="text-sm opacity-70" style:color="var(--color-base-content)">
-            {loading ? 'Loading settings…' : 'Preparing settings…'}
-          </p>
+        <!-- Same shape as the results: a breadcrumb line over a control. -->
+        <SkeletonStatus label="Loading settings…" className="text-sm" />
+        <div class="divide-y divide-[var(--color-base-300)]" aria-busy="true">
+          {#each { length: SKELETON_ROWS } as _, row (row)}
+            <div class="py-3">
+              <Skeleton className="h-3 w-48 rounded-sm" />
+              <Skeleton className="mt-2 h-8 w-full max-w-md rounded-sm" />
+            </div>
+          {/each}
         </div>
       {:else if searchTerm.trim().length === 0}
         <EmptyState
@@ -479,10 +485,10 @@
 
                 <div class="mt-1 max-w-md">
                   {#if entry.kind === 'boolean'}
-                    <Checkbox
-                      checked={asBool(current)}
+                    <ToggleField
+                      value={asBool(current)}
                       label={entry.label}
-                      onchange={checked => commitEdit(entry, checked)}
+                      onUpdate={checked => commitEdit(entry, checked)}
                     />
                   {:else if entry.kind === 'number'}
                     <NumberField
