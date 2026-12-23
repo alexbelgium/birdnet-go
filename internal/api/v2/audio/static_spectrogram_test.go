@@ -240,6 +240,15 @@ func TestDetectSourceSampleRate(t *testing.T) {
 		}
 		return pcm
 	}
+	// tone is a continuous sine in audio captured at rate.
+	tone := func(rate int, hz, amplitude float64) []byte {
+		pcm := make([]byte, rate*2*staticSpectrogramBytesPerSample)
+		for i := range len(pcm) / staticSpectrogramBytesPerSample {
+			sample := int16(amplitude * 32767 * math.Sin(2*math.Pi*hz*float64(i)/float64(rate)))
+			binary.LittleEndian.PutUint16(pcm[i*staticSpectrogramBytesPerSample:], uint16(sample)) //nolint:gosec // G115: PCM bit reinterpretation
+		}
+		return pcm
+	}
 	// clicks is silence with a full-scale click every 100 ms.
 	clicks := func(rate int) []byte {
 		pcm := make([]byte, rate*2*staticSpectrogramBytesPerSample)
@@ -269,6 +278,11 @@ func TestDetectSourceSampleRate(t *testing.T) {
 		{"loud_pulse_in_silence", pulse(silence(), 0.5), captureRate},
 		{"faint_pulse_in_silence", pulse(silence(), 0.0005), captureRate},
 		{"pulse_over_upsampled_floor", pulse(upsample(noise(48000, 0.1), 48000), 0.01), captureRate},
+		// Just above 24 kHz: shown in full by the 96 kHz axis, cropped by the 48 kHz one.
+		{"tone_26k", tone(captureRate, 26000, 0.5), 96000},
+		{"faint_tone_29k", tone(captureRate, 29000, 0.01), 96000},
+		{"tone_55k", tone(captureRate, 55000, 0.5), captureRate},
+		{"tone_near_nyquist_48k_upsampled", upsample(tone(48000, 23500, 0.5), 48000), 48000},
 		{"native_192k", noise(captureRate, 0.01), captureRate},
 		{"very_quiet_native_192k", noise(captureRate, 0.0002), captureRate},
 	}
