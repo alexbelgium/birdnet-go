@@ -320,6 +320,7 @@
         onclick={() => applyVerdict('correct')}
         disabled={isWriting}
         aria-pressed={detection?.verified === 'correct'}
+        aria-describedby={isVerdictPending ? 'reanalyze-write-status' : undefined}
       >
         <CircleCheck class="size-4 text-[var(--text-success)]" />
         <span>{t('dashboard.recentDetections.actions.markCorrect')}</span>
@@ -330,6 +331,7 @@
         onclick={() => applyVerdict('false_positive')}
         disabled={isWriting}
         aria-pressed={detection?.verified === 'false_positive'}
+        aria-describedby={isVerdictPending ? 'reanalyze-write-status' : undefined}
       >
         <CircleX class="size-4 text-[var(--text-error)]" />
         <span>{t('dashboard.recentDetections.actions.markFalsePositive')}</span>
@@ -423,6 +425,12 @@
           </button>
         </div>
       </div>
+    {/if}
+
+    {#if isVerdictPending && !confirmingDelete}
+      <p id="reanalyze-write-status" role="status" class="text-sm text-base-content/70">
+        Saving your verdict…
+      </p>
     {/if}
 
     {#if isRunning}

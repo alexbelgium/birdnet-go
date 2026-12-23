@@ -284,6 +284,18 @@ describe('ReanalyzeModal', () => {
     expect(setDetectionVerification).not.toHaveBeenCalled();
   });
 
+  it('says that a verdict is being saved', async () => {
+    reanalyzeDetection.mockResolvedValue(twoModelResult);
+    setDetectionVerification.mockReturnValue(new Promise(() => {}));
+    renderModal();
+    await waitFor(() => expect(screen.getByText('Pied Flycatcher')).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: VERDICT_CORRECT }));
+
+    expect(screen.getByRole('button', { name: VERDICT_CORRECT })).toHaveAccessibleDescription(
+      'Saving your verdict…'
+    );
+  });
+
   it('still shows the reanalysis when a verdict fails while it runs', async () => {
     let release: (_v: unknown) => void = () => {};
     reanalyzeDetection.mockReturnValue(new Promise(resolve => (release = resolve)));
