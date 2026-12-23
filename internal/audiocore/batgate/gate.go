@@ -24,7 +24,7 @@ const (
 	subBands   = 5       // the main band is cut into this many sub-bands judged separately, so a narrowband call is not diluted by the whole band, and noise in one sub-band does not hide calls in another
 
 	// Above the main band, a source fast enough is also watched in sub-bands of
-	// upperBandHz up to upperHighHz, for the horseshoe bats calling above 100 kHz.
+	// about upperBandHz up to upperHighHz, for the horseshoe bats calling above 100 kHz.
 	// The upper band never takes part in the verdict on the main band: it can only
 	// let through a window the main band would skip.
 	upperBandHz = 15000.0
@@ -321,7 +321,8 @@ func envelope(samples []float32, sampleRate int, high, upperHigh float64) (fr fr
 	frame := make([]float32, frameSize)
 	power := make([]float32, plan.NumBins())
 	span := hi - lo + 1
-	upper := make([][]float64, max(0, int((upperHigh-bandHighHz)/upperBandHz)))
+	upper := make([][]float64, upperBandCount(upperHigh))
+	upperWidth := (upperHigh - bandHighHz) / float64(max(1, len(upper)))
 	for k := range upper {
 		upper[k] = make([]float64, numFrames)
 	}
@@ -349,8 +350,8 @@ func envelope(samples []float32, sampleRate int, high, upperHigh float64) (fr fr
 			bands[k][f] = s
 		}
 		for k := range upper {
-			from := int((bandHighHz+float64(k)*upperBandHz)/binHz) + 1
-			to := min(int((bandHighHz+float64(k+1)*upperBandHz)/binHz), plan.NumBins()-1)
+			from := int((bandHighHz+float64(k)*upperWidth)/binHz) + 1
+			to := min(int((bandHighHz+float64(k+1)*upperWidth)/binHz), plan.NumBins()-1)
 			for b := from; b <= to; b++ {
 				upper[k][f] += float64(power[b])
 			}
@@ -390,6 +391,13 @@ func envelope(samples []float32, sampleRate int, high, upperHigh float64) (fr fr
 		clipped[f] = p >= clipPeakShare*windowPeak
 	}
 	return frames{bands: bands, upper: upper, env: env, floor: floor, flat: flat, clipped: clipped, ultra: ultra, audible: audible, hop: hop}, ""
+}
+
+// upperBandCount is the number of equal sub-bands covering the upper band up to
+// upperHigh: about upperBandHz each, so that none is a sliver whose few bins would
+// make noise look like events. It is 0 when less than half a sub-band is left.
+func upperBandCount(upperHigh float64) int {
+	return max(0, int(math.Round((upperHigh-bandHighHz)/upperBandHz)))
 }
 
 func abs32(x float32) float32 {

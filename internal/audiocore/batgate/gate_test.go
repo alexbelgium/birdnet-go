@@ -355,6 +355,31 @@ func TestCheck_HorseshoeCallsNeedAFastSource(t *testing.T) {
 	assert.True(t, Check(s, testRate, testSourceRate, 50, SensitivityNormal).Skip, "above the Nyquist of a 192 kHz source")
 }
 
+// TestCheck_UpperBandReachesTheTop pins that the upper band is watched up to its
+// edge at the 250 kHz rate of BatSpot, where it is not a whole number of sub-bands.
+func TestCheck_UpperBandReachesTheTop(t *testing.T) {
+	t.Parallel()
+	const rate = 250000
+	for _, hz := range []float64{95000, 104000, 110000, 117000} {
+		s := noiseWindow(t)
+		// addSweep writes at testRate; the window is read at rate.
+		f := hz * testRate / rate
+		addSweep(s, 70000, 0.02, f, f, 0.1)
+		v := Check(s, rate, 384000, 50, SensitivityNormal)
+		assert.False(t, v.Skip, "%g Hz: %+v", hz, v)
+		assert.Equal(t, ReasonUpperEvent, v.Reason, "%g Hz", hz)
+	}
+	for seed := range uint64(10) {
+		r := rand.New(rand.NewPCG(seed, 11))
+		s := make([]float32, testWindow)
+		for i := range s {
+			s[i] = float32(0.001 * r.NormFloat64())
+		}
+		v := Check(s, rate, 384000, 50, SensitivityNormal)
+		assert.True(t, v.Skip, "noise, seed %d: %+v", seed, v)
+	}
+}
+
 func TestCheck_NoiseIsSkippedAtEveryRate(t *testing.T) {
 	t.Parallel()
 	for _, src := range []int{96000, 192000, 256000, 384000} {
@@ -523,4 +548,22 @@ func TestCheck_AudibleSplashes(t *testing.T) {
 	// A call between the splashes still passes.
 	addSweep(splashes, testRate/4, 0.005, 55000, 45000, 0.1)
 	assert.False(t, Check(splashes, testRate, testRate, 50, SensitivityLow).Skip)
+}
+
+// TestCheck_CallsFillingMostOfTheWindow pins that calls present in more than half
+// of the frames, as horseshoe bats make them, are not taken for the noise level.
+func TestCheck_CallsFillingMostOfTheWindow(t *testing.T) {
+	t.Parallel()
+	for _, duty := range []float64{0.4, 0.6, 0.75} {
+		s := noiseWindow(t)
+		const period = 0.08 // seconds
+		for at := 0.0; at+period < float64(testWindow)/testRate; at += period {
+			// Greater horseshoe calls, in the main band of any source.
+			addSweep(s, int(at*testRate), duty*period, 82000, 82000, 0.02)
+		}
+		for _, sens := range []Sensitivity{SensitivityHigh, SensitivityNormal, SensitivityLow} {
+			v := Check(s, testRate, testSourceRate, 50, sens)
+			assert.False(t, v.Skip, "duty %g, %s: %+v", duty, sens, v)
+		}
+	}
 }
