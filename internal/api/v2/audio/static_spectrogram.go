@@ -314,6 +314,10 @@ func detectSourceSampleRate(samples []int16, captureRate int) int {
 			buf[i] = complex(float64(samples[start+i])/32768.0*window[i], 0)
 		}
 		staticSpectrogramFFT(buf)
+		// The bands stop at top, so a sound above it is looked for here.
+		if peakPower(top, staticSpectrogramFFTSize/2) > staticSpectrogramToneFactor*emptyBandPower {
+			return captureRate
+		}
 		for c, rate := range staticSpectrogramSourceRates {
 			bottom := bandStart(rate)
 			if bottom >= top {

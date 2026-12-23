@@ -291,6 +291,7 @@ func TestDetectSourceSampleRate(t *testing.T) {
 		{"tone_55k", tone(captureRate, 55000, 0.5), captureRate},
 		// A louder audible tone must not hide it.
 		{"tone_26k_under_louder_20k", tones(captureRate, map[float64]float64{26000: 0.1, 20000: 0.5}), 96000},
+		{"tone_94k", tone(captureRate, 94000, 0.1), captureRate},
 		{"tone_near_nyquist_48k_upsampled", upsample(tone(48000, 23500, 0.5), 48000), 48000},
 		{"native_192k", noise(captureRate, 0.01), captureRate},
 		{"very_quiet_native_192k", noise(captureRate, 0.0002), captureRate},
