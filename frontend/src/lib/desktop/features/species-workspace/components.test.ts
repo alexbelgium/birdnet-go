@@ -269,6 +269,30 @@ describe('WorkspaceOverview', () => {
     );
   });
 
+  it('moves focus into the actions menu and back to its button', async () => {
+    vi.mocked(api.fetchLayout).mockResolvedValue(layoutWith(['count']));
+    render(WorkspaceOverview, { props: { onOpenSpecies: vi.fn() } });
+    await waitFor(() => expect(rowNames()).toHaveLength(3));
+    const trigger = screen.getAllByRole('button', { name: 'speciesWorkspace.actions.menu' })[0];
+
+    await fireEvent.click(trigger);
+    const toggles = screen.getAllByRole('menuitemcheckbox');
+    const remove = screen.getByRole('menuitem', { name: 'speciesWorkspace.actions.delete' });
+    expect(toggles[0]).toHaveFocus();
+    await fireEvent.keyDown(toggles[0], { key: 'ArrowDown' });
+    expect(toggles[1]).toHaveFocus();
+    await fireEvent.keyDown(toggles[1], { key: 'End' });
+    expect(remove).toHaveFocus();
+    await fireEvent.keyDown(remove, { key: 'ArrowDown' });
+    expect(toggles[0]).toHaveFocus();
+    await fireEvent.keyDown(toggles[0], { key: 'ArrowUp' });
+    expect(remove).toHaveFocus();
+
+    await fireEvent.keyDown(remove, { key: 'Tab' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
   it('opens a species page from the name link', async () => {
     const layout = layoutWith(['count']);
     vi.mocked(api.fetchLayout).mockResolvedValue(layout);

@@ -32,6 +32,7 @@
     const member = data.isMember(kind, row.scientificName);
     if (member === null) return;
     open = false;
+    trigger?.focus();
     try {
       await data.setMembership(kind, row.scientificName, !member);
     } catch {
@@ -60,8 +61,32 @@
     );
   }
 
+  // In the body the menu no longer follows its trigger in the tab order, so focus moves
+  // into it on open, the arrow keys walk it, and Tab leaves from the trigger.
+  function onMenuKeydown(event: KeyboardEvent) {
+    if (event.key === 'Tab') {
+      trigger?.focus();
+      open = false;
+      return;
+    }
+    const items = [...(menu?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+    const current = items.findIndex(item => item === document.activeElement);
+    const targets = new Map([
+      ['ArrowDown', (current + 1) % items.length],
+      ['ArrowUp', (Math.max(current, 0) - 1 + items.length) % items.length],
+      ['Home', 0],
+      ['End', items.length - 1],
+    ]);
+    const target = targets.get(event.key);
+    if (target === undefined) return;
+    event.preventDefault();
+    items.at(target)?.focus();
+  }
+
   $effect(() => {
     if (!open || !menu) return;
+    // The menu is not placed yet, so focusing it must not scroll the page.
+    menu.querySelector('button')?.focus({ preventScroll: true });
     const onClick = (event: MouseEvent) => {
       const target = event.target;
       if (target instanceof Node && !trigger?.contains(target) && !menu?.contains(target)) {
@@ -109,6 +134,8 @@
       use:portal
       id={menuId}
       role="menu"
+      tabindex="-1"
+      onkeydown={onMenuKeydown}
       class="fixed z-[1100] w-56 rounded-lg border border-[var(--color-base-300)] bg-[var(--color-base-100)] p-1 shadow-lg"
     >
       {#each KINDS as kind (kind)}
@@ -150,6 +177,7 @@
           class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-[var(--text-error)] hover:bg-[var(--color-base-200)]"
           onclick={() => {
             open = false;
+            trigger?.focus();
             onDelete(row);
           }}
         >
