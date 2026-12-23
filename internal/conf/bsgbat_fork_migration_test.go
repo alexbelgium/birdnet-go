@@ -1,6 +1,7 @@
 package conf
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -42,4 +43,27 @@ func TestMigrateLegacyForkBSGBatInheritedThreshold(t *testing.T) {
 	settings.Bat.Threshold = 0.65
 	require.True(t, settings.MigrateLegacyForkBSGBat())
 	assert.InDelta(t, 0.65, settings.BSGBat.Threshold, 1e-6)
+}
+
+// The native threshold has a registered default, which must not hide the legacy value.
+func TestMigrateLegacyForkBSGBatThresholdWithDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		name, native string
+		want         float64
+		migrated     bool
+	}{
+		{"default only", "", 0.7, true},
+		{"explicit native value", "bsgbat:\n  threshold: 0.6\n", 0.6, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			viper.Reset()
+			t.Cleanup(viper.Reset)
+			setDefaultConfig()
+			viper.SetConfigType("yaml")
+			require.NoError(t, viper.ReadConfig(strings.NewReader("forkmodels:\n  bsgbat:\n    threshold: 0.7\n"+tc.native)))
+			settings := &Settings{BSGBat: BSGBatConfig{Threshold: viper.GetFloat64("bsgbat.threshold")}}
+			assert.Equal(t, tc.migrated, settings.MigrateLegacyForkBSGBat())
+			assert.InDelta(t, tc.want, settings.BSGBat.Threshold, 1e-6)
+		})
+	}
 }
