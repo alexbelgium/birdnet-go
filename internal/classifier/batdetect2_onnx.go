@@ -147,7 +147,7 @@ func (b *BatDetect2) Predict(ctx context.Context, samples [][]float32) ([]datast
 		return nil, errors.Newf("BatDetect2 classifier is closed").Component("classifier").Context("operation", "predict").Context("model", RegistryIDBatDetect2).Category(errors.CategoryModelInit).Build()
 	}
 	image, width := b.dsp.preprocess(samples[0])
-	// Tile the image with half-tile overlap and keep each column from the tile in
+	// Tile the image with overlapping tiles and keep each column from the tile in
 	// which it sits furthest from the tile edges. The network sees zero padding
 	// beyond a tile, and a column at a tile seam was otherwise scored with no
 	// context on one side; on noisy feeds that seam produced false positives.

@@ -142,8 +142,9 @@ func TestBatDetect2NMSAcrossSeam(t *testing.T) {
 func TestBatDetect2TileStarts(t *testing.T) {
 	assert.Equal(t, []int{0}, batDetect2TileStarts(200))
 	assert.Equal(t, []int{0}, batDetect2TileStarts(256))
-	assert.Equal(t, []int{0, 128, 256, 307}, batDetect2TileStarts(563))
+	assert.Equal(t, []int{0, 153, 307}, batDetect2TileStarts(563))
 	assert.Equal(t, []int{0, 128, 256}, batDetect2TileStarts(512))
+	assert.Equal(t, []int{0, 1}, batDetect2TileStarts(257))
 }
 
 func TestBatDetect2DropEdgePeaks(t *testing.T) {
