@@ -654,6 +654,7 @@
                     selected={selection.isSelected(String(detection.id))}
                     onToggleSelect={handleToggleSelect}
                     onReview={() => detectionActions.handleReview(detection)}
+                    onReanalyze={() => detectionActions.handleReanalyze(detection)}
                     onMarkCorrect={() => detectionActions.handleMarkCorrect(detection)}
                     onMarkFalsePositive={() => detectionActions.handleMarkFalsePositive(detection)}
                     onToggleSpecies={() => detectionActions.handleToggleSpecies(detection)}
@@ -677,6 +678,7 @@
             {onDetailsClick}
             isExcluded={isSpeciesExcluded(detection.commonName)}
             onReview={() => detectionActions.handleReview(detection)}
+            onReanalyze={() => detectionActions.handleReanalyze(detection)}
             onMarkCorrect={() => detectionActions.handleMarkCorrect(detection)}
             onMarkFalsePositive={() => detectionActions.handleMarkFalsePositive(detection)}
             onToggleSpecies={() => detectionActions.handleToggleSpecies(detection)}
