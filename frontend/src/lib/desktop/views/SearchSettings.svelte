@@ -21,8 +21,10 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
   import { Search, Save, ExternalLink, SlidersHorizontal } from '@lucide/svelte';
   import {
+    hasUnsavedChanges,
     settingsStore,
     settingsActions,
     settingsValidationErrors,
@@ -32,6 +34,7 @@
   import { hasSettingsChanged } from '$lib/utils/settingsChanges';
   import { safeGet } from '$lib/utils/security';
   import { birdweatherTokenProblem } from '$lib/utils/birdweather';
+  import { useUnsavedChangesGuard } from '$lib/utils/useUnsavedChangesGuard.svelte';
   import { navigation } from '$lib/stores/navigation.svelte';
   import Checkbox from '$lib/desktop/components/forms/Checkbox.svelte';
   import NumberField from '$lib/desktop/components/forms/NumberField.svelte';
@@ -273,8 +276,19 @@
     });
   }
 
+  // The settings pages reload the store when they open, so leaving with edits that were
+  // not applied loses them. Ask first, as those pages do.
+  useUnsavedChangesGuard(() => get(hasUnsavedChanges));
+
   onMount(() => {
     if (!$settingsStore.dataLoaded && !$settingsStore.isLoading) loadSettings();
+
+    return () => {
+      // Other pages read this store, so discarded edits must not stay in it.
+      if (get(hasUnsavedChanges) && !get(settingsStore).isSaving) {
+        settingsActions.resetAllSettings();
+      }
+    };
   });
 
   // ---------------------------------------------------------------------------
@@ -478,6 +492,7 @@
                     />
                   {:else if entry.kind === 'string'}
                     <TextInput
+                      id={`search-setting-${entry.path}`}
                       label={entry.label}
                       value={asStr(current)}
                       type={entry.secret ? 'password' : 'text'}

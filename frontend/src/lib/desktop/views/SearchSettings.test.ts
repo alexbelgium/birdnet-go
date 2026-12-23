@@ -1,7 +1,15 @@
 import { cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderTyped } from '../../../test/render-helpers';
-import { settingsActions, settingsStore, settingsValidationErrors } from '$lib/stores/settings';
+import { get } from 'svelte/store';
+import {
+  hasUnsavedChanges,
+  settingsActions,
+  settingsStore,
+  settingsValidationErrors,
+} from '$lib/stores/settings';
+import { navigation } from '$lib/stores/navigation.svelte';
+import { unsavedChanges } from '$lib/stores/unsavedChanges.svelte';
 import SearchSettings from './SearchSettings.svelte';
 
 function load(realtime: { ebird?: unknown; audio?: unknown }) {
@@ -26,6 +34,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   settingsValidationErrors.set([]);
+  unsavedChanges.resetForTesting();
 });
 
 describe('SearchSettings', () => {
@@ -62,6 +71,31 @@ describe('SearchSettings', () => {
     expect(screen.queryByText(/Preparing settings/)).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(loadSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it('names a text setting for assistive technology', async () => {
+    load({ ebird: { enabled: false, apiKey: '', cacheTTL: 24, locale: 'en' } });
+    renderTyped(SearchSettings);
+
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'ebird locale' } });
+    expect(screen.getByRole('textbox', { name: 'Locale' })).toHaveValue('en');
+  });
+
+  it('asks before opening a settings page with changes that were not applied', async () => {
+    load({ ebird: { enabled: true, apiKey: 'key', cacheTTL: 24, locale: 'en' } });
+    renderTyped(SearchSettings);
+    const start = navigation.currentPath;
+
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'ebird locale' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Open page' }));
+    expect(unsavedChanges.prompting).toBe(true);
+
+    unsavedChanges.stay();
+    expect(navigation.currentPath).toBe(start);
+    expect(get(hasUnsavedChanges)).toBe(true);
+
+    cleanup();
+    expect(get(hasUnsavedChanges)).toBe(false);
   });
 
   it('does not offer the detected FFmpeg version for editing', async () => {
