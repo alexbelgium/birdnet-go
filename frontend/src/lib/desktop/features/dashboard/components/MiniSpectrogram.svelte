@@ -566,7 +566,7 @@
           type="button"
           onclick={toggleStaticMode}
           class="rounded p-1 transition-colors {staticMode
-            ? 'bg-[var(--color-primary)]/20 text-[var(--color-primary)]'
+            ? 'bg-[var(--color-primary)]/20 text-[var(--text-primary)]'
             : 'text-[var(--color-base-content)]/60 hover:bg-[var(--color-base-200)]'}"
           aria-label={t('spectrogram.static.toggle')}
           aria-pressed={staticMode}

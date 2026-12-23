@@ -190,7 +190,7 @@
           <button
             type="button"
             onclick={restartSession}
-            class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-primary)] font-medium text-white hover:opacity-90 {compact
+            class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-primary)] font-medium text-[var(--color-primary-content)] hover:bg-[var(--color-primary-hover)] {compact
               ? 'px-3 py-1 text-xs'
               : 'px-4 py-2 text-sm'}"
           >

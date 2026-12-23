@@ -43,6 +43,10 @@ const (
 	// frame must be to count as a pulse. It leaves room for the resampler leakage of
 	// a loud click.
 	staticSpectrogramPulseFactor = 5
+	// staticSpectrogramToneFactor is how far above the empty-band limit a single bin
+	// must be to count as sound: a tone of about one 16-bit step. It clears the noise
+	// of a single bin and the harmonics that rounding adds to a loud tone.
+	staticSpectrogramToneFactor = 1000
 	// staticSpectrogramLeakageBins are skipped on both sides of a candidate Nyquist,
 	// where the window smears a tone over its neighbours.
 	staticSpectrogramLeakageBins = 2
@@ -265,9 +269,9 @@ func (c *staticSpectrogramConsumer) samples() []int16 {
 // The band must be at the floor on average and in every frame, so a short bat pulse
 // is never cropped. The frames are the image's columns: what they miss, the image
 // does not show either.
-// The transition band itself is judged against its mirror below the candidate
-// Nyquist: a resampler only leaves a weaker image of it there, so a frame that is
-// louder above than below holds real sound.
+// The transition band itself is judged bin by bin against its mirror below the
+// candidate Nyquist: a resampler only leaves a weaker image of each frequency there,
+// so a bin louder than its mirror holds real sound, whatever else is audible.
 func detectSourceSampleRate(samples []int16, captureRate int) int {
 	if len(samples) < staticSpectrogramFFTSize {
 		return captureRate
@@ -297,6 +301,13 @@ func detectSourceSampleRate(samples []int16, captureRate int) int {
 		}
 		return power / float64(to-from)
 	}
+	peakPower := func(from, to int) float64 {
+		var power float64
+		for _, v := range buf[from:to] {
+			power = max(power, real(v)*real(v)+imag(v)*imag(v))
+		}
+		return power
+	}
 	for x := range staticSpectrogramWidth {
 		start := x * maxStart / (staticSpectrogramWidth - 1)
 		for i := range staticSpectrogramFFTSize {
@@ -313,10 +324,10 @@ func detectSourceSampleRate(samples []int16, captureRate int) int {
 			peak[c] = max(peak[c], band)
 
 			nyquist := int(float64(rate) / 2 / binHz)
-			above := meanPower(nyquist+staticSpectrogramLeakageBins, bottom)
-			below := meanPower(2*nyquist-bottom, nyquist-staticSpectrogramLeakageBins)
-			if above > max(below, staticSpectrogramPulseFactor*emptyBandPower) {
-				aboveNyquist[c] = true
+			for bin := nyquist + staticSpectrogramLeakageBins + 1; bin < bottom && !aboveNyquist[c]; bin++ {
+				mirror := 2*nyquist - bin
+				imagePower := peakPower(mirror-staticSpectrogramLeakageBins, mirror+staticSpectrogramLeakageBins+1)
+				aboveNyquist[c] = peakPower(bin, bin+1) > max(imagePower, staticSpectrogramToneFactor*emptyBandPower)
 			}
 		}
 	}
