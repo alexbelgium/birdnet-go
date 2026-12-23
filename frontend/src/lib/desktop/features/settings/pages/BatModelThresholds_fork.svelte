@@ -10,7 +10,7 @@
     /** Show the BatSpot threshold (BatSpot is installed). */
     showBatSpot?: boolean;
     /** The model catalog, used to find installed models with a recommended threshold. */
-    catalog?: Pick<CatalogEntry, 'id' | 'installed' | 'registryId'>[];
+    catalog?: Pick<CatalogEntry, 'id' | 'installed' | 'installedVariantId' | 'registryId'>[];
   }
   let { showBatSpot = false, catalog = [] }: Props = $props();
 
@@ -28,10 +28,13 @@
    * card recommends this value. Offered only while it is the one installed BSG-BAT model.
    */
   const belgiumRecommendedThreshold = 0.87;
+  /** The value is for version 2: version 1 has a lower one, which 0.87 would silence. */
+  const belgiumRecommendedVariant = 'fp32-v2';
   let installedBsgBat = $derived(catalog.filter(e => e.installed && e.registryId === 'BSG_BAT'));
   let offerBelgiumThreshold = $derived(
     installedBsgBat.length === 1 &&
       installedBsgBat[0].id === 'bsg-bat-belgium' &&
+      installedBsgBat[0].installedVariantId === belgiumRecommendedVariant &&
       store.formData.bsgbat?.threshold !== belgiumRecommendedThreshold
   );
 

@@ -57,7 +57,12 @@ describe('fork bat thresholds', () => {
     expect(screen.queryByRole('spinbutton', { name: /BatSpot/ })).toBeNull();
   });
   describe('recommended BSG-BAT Belgium threshold', () => {
-    const belgium = { id: 'bsg-bat-belgium', installed: true, registryId: 'BSG_BAT' };
+    const belgium = {
+      id: 'bsg-bat-belgium',
+      installed: true,
+      installedVariantId: 'fp32-v2',
+      registryId: 'BSG_BAT',
+    };
     const stock = { id: 'bsg-bat', installed: true, registryId: 'BSG_BAT' };
 
     it('is applied on request and then no longer offered', async () => {
@@ -73,6 +78,10 @@ describe('fork bat thresholds', () => {
 
     it.each([
       { name: 'BSG-BAT Belgium is not installed', catalog: [stock] },
+      {
+        name: 'BSG-BAT Belgium is still at version 1',
+        catalog: [{ ...belgium, installedVariantId: 'fp32' }],
+      },
       { name: 'the stock BSG-BAT is installed too', catalog: [stock, belgium] },
     ])('is not offered when $name', ({ catalog }) => {
       settingsActions.updateSection('bsgbat', { threshold: 0.5 });
