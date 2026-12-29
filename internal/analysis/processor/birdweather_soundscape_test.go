@@ -32,6 +32,8 @@ func TestCreateDetection_SoundscapeRate(t *testing.T) {
 		classifier.RegistryIDBSG:           48000,
 		classifier.RegistryIDBat:           256000,
 		classifier.RegistryIDBSGBat:        384000,
+		classifier.RegistryIDBatDetect2:    256000,
+		classifier.RegistryIDBatSpot:       250000,
 	}
 	for id := range classifier.ModelRegistry {
 		assert.Contains(t, wantRates, id, "registry model without an expected rate")
