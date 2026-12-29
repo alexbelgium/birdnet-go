@@ -98,10 +98,10 @@ func (r *telegramRetryState) keep(notificationID string, settled map[int]error) 
 }
 
 // isRetryableSendError mirrors the dispatcher's retry decision: an error is
-// retryable unless the provider says otherwise or it is a timeout, after which the
-// message may have been delivered.
+// retryable unless the provider says otherwise or it is a timeout or an unfollowed
+// redirect, after which the message may have been delivered.
 func isRetryableSendError(err error) bool {
-	if err == nil || isTimeoutError(err) {
+	if err == nil || isTimeoutError(err) || isUnfollowedRedirect(err) {
 		return false
 	}
 	if perr, ok := errors.AsType[*providerError](err); ok {
