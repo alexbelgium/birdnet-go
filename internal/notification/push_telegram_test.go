@@ -22,6 +22,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/tphakala/birdnet-go/internal/errors"
 )
 
 // testTelegramShoutrrrURL is a Shoutrrr Telegram URL reused across photo-send tests.
@@ -638,6 +640,26 @@ func TestShoutrrrProvider_PhotoRetry_OnlyFailedChats(t *testing.T) {
 	require.ErrorContains(t, err, "bot was kicked", "the final failure must still be reported")
 	assert.False(t, isRetryableSendError(err))
 	assert.Empty(t, p.photoRetries.pending, "a finished notification must not be remembered")
+}
+
+// TestTelegramRetryState_DoesNotResendAfterARedirect pins that a service whose message
+// may have been delivered is not sent to again when a chat has to be retried.
+func TestTelegramRetryState_DoesNotResendAfterARedirect(t *testing.T) {
+	t.Parallel()
+	redirected := &url.Error{Op: http.MethodPost, URL: testPushWebhookURL, Err: errors.NewStd(shoutrrrRedirectRefused + ": other host")}
+	throttled := errors.NewStd("throttled")
+	var serviceSends, chatSends int
+	sends := []func() error{
+		func() error { serviceSends++; return redirected },
+		func() error { chatSends++; return throttled },
+	}
+	var state telegramRetryState
+
+	require.ErrorIs(t, state.run("notification", sends), throttled)
+	require.ErrorIs(t, state.run("notification", sends), throttled)
+
+	assert.Equal(t, 1, serviceSends)
+	assert.Equal(t, 2, chatSends)
 }
 
 func TestTelegramRetryState_DropsAbandonedNotifications(t *testing.T) {

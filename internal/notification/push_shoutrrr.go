@@ -160,7 +160,7 @@ func (s *ShoutrrrProvider) ValidateConfig() error {
 		if len(nonTGURLs) > 0 {
 			ntSender, ntErr := shoutrrr.CreateSenderWithOptions(stypes.SenderOptions{}, nonTGURLs...)
 			if ntErr != nil {
-				return privacy.WrapError(ntErr)
+				return rejectedURLError(ntErr, nonTGURLs)
 			}
 			ntSender.Timeout = s.sender.Timeout
 			ntSender.SetLogger(log.New(io.Discard, "", 0))
