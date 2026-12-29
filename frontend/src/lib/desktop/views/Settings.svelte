@@ -8,7 +8,7 @@
   import { get } from 'svelte/store';
   import { settingsStore, settingsActions, hasUnsavedChanges } from '$lib/stores/settings';
   import { useUnsavedChangesGuard } from '$lib/utils/useUnsavedChangesGuard.svelte';
-  import { isSettingsPath } from '$lib/utils/settingsAlias';
+  import { isSettingsPath, SETTINGS_BASE_PATH } from '$lib/utils/settingsAlias';
   import { safeGet } from '$lib/utils/security';
   import { t } from '$lib/i18n';
   import { navigation } from '$lib/stores/navigation.svelte';
@@ -58,9 +58,9 @@
   let store = $derived($settingsStore);
 
   // Moving between settings sub-pages keeps this shell and the shared store, so only leaving
-  // Settings asks.
+  // Settings asks. The settings search is a page of its own, so opening it leaves Settings.
   useUnsavedChangesGuard(() => get(hasUnsavedChanges), {
-    allows: to => isSettingsPath(to.path),
+    allows: to => isSettingsPath(to.path) && to.path !== `${SETTINGS_BASE_PATH}/search`,
   });
 
   // Load settings data on mount

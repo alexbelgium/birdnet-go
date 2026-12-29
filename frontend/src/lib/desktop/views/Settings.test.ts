@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { cleanup, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { settingsActions, settingsStore } from '$lib/stores/settings';
+import { unsavedChanges } from '$lib/stores/unsavedChanges.svelte';
+import { SETTINGS_BASE_PATH } from '$lib/utils/settingsAlias';
 import { settingsAPI } from '$lib/utils/settingsApi.js';
+import { navigation } from '$lib/stores/navigation.svelte';
 import { toastActions } from '$lib/stores/toast';
 import { renderTyped } from '../../../test/render-helpers';
 import { serveConfirmedSettings } from '../../../test/settings-store-helpers';
@@ -142,5 +145,27 @@ describe('Settings error banner Accessibility', () => {
 
     await failSave();
     expect(await screen.findByText('boom')).toBeInTheDocument();
+  });
+});
+
+describe('Settings unsaved changes', () => {
+  afterEach(() => {
+    cleanup();
+    unsavedChanges.resetForTesting();
+    settingsStore.set(initialState);
+  });
+
+  it.each([
+    ['another settings page', 'audio', false],
+    ['the settings search, which replaces this page', 'search', true],
+  ])('opening %s', async (_label, page, asks) => {
+    serveConfirmedSettings();
+    renderTyped(Settings);
+    await waitFor(() => expect(get(settingsStore).dataLoaded).toBe(true));
+    makeUnsavedChange();
+
+    navigation.navigate(`${SETTINGS_BASE_PATH}/${page}`);
+
+    expect(unsavedChanges.prompting).toBe(asks);
   });
 });
