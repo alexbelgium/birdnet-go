@@ -13,6 +13,7 @@ import (
 	"github.com/tphakala/birdnet-go/internal/api/v2/apicore"
 	"github.com/tphakala/birdnet-go/internal/api/v2/apitest"
 	"github.com/tphakala/birdnet-go/internal/conf"
+	"github.com/tphakala/birdnet-go/internal/detection"
 	"github.com/tphakala/birdnet-go/internal/notification"
 )
 
@@ -136,6 +137,7 @@ func TestCreateTestNewSpeciesNotification_Success(t *testing.T) {
 	assert.Contains(t, response.Message, "99% confidence")
 	assert.InDelta(t, wantSampleConfidence, response.Metadata["confidence"], 0.001)
 	assert.NotEmpty(t, response.Metadata["location"])
+	assert.Equal(t, detection.DefaultModelName+" "+detection.DefaultModelVersion, response.Metadata["bg_model_name"])
 	assert.Equal(t, true, response.Metadata["is_new_species"])
 	assert.InDelta(t, 0, response.Metadata["days_since_first_seen"], 0.001)
 

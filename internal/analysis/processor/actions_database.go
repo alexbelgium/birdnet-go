@@ -581,7 +581,7 @@ func (a *DatabaseAction) createDetectionEvent(isNewSpecies bool, daysSinceFirstS
 	return detectionEvent
 }
 
-// populateEventMetadata adds location, time, note ID, and image URL to event metadata.
+// populateEventMetadata adds model name, location, time, note ID, and image URL to event metadata.
 func (a *DatabaseAction) populateEventMetadata(detectionEvent events.DetectionEvent, novelty species.NoveltyStatus) {
 	metadata := detectionEvent.GetMetadata()
 	if metadata == nil {
@@ -594,6 +594,7 @@ func (a *DatabaseAction) populateEventMetadata(detectionEvent events.DetectionEv
 		return
 	}
 
+	metadata[events.DetectionMetadataModelName] = strings.TrimSpace(a.Result.Model.Name + " " + a.Result.Model.Version)
 	metadata["note_id"] = a.Result.ID
 	metadata["latitude"] = a.Result.Latitude
 	metadata["longitude"] = a.Result.Longitude
