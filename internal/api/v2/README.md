@@ -148,6 +148,7 @@ Lightweight connectivity check. Returns a minimal response with no database quer
 | DELETE | `/detections/:id`             | `DeleteDetection`         | ✅   | Delete detection record                                                                                                    |
 | POST   | `/detections/:id/review`      | `ReviewDetection`         | ✅   | Review/verify detection                                                                                                    |
 | PUT    | `/detections/:id/species`     | `ChangeDetectionSpecies`  | ✅   | Set the species as a reviewer's correction (enhanced database only)                                                        |
+| POST   | `/detections/:id/rerun-unlikely` | `RerunUnlikely`        | ✅   | Re-run the ultrasonic filter on a saved bat clip (enhanced database only)                                                  |
 | POST   | `/detections/:id/lock`        | `LockDetection`           | ✅   | Lock detection from changes                                                                                                |
 | POST   | `/detections/ignore`          | `IgnoreSpecies`           | ✅   | Toggle species in ignore list (add/remove)                                                                                 |
 | GET    | `/detections/ignored`         | `GetExcludedSpecies`      | ✅   | Get list of excluded species                                                                                               |
@@ -389,6 +390,17 @@ written best-effort).
 - `POST /search` does not carry it.
 - The SSE `pending` event has its own `modelContributions` with a different element shape (`modelID`,
   `hitCount`, `maxConfidence`, present only when more than one model contributed).
+
+**Unlikely filter re-run.** `POST /detections/:id/rerun-unlikely` (no body) runs the ultrasonic filter on the
+saved clip of a bat detection with the current settings, and sets or clears its unlikely flag and automatic
+comment. It works on the enhanced (v2) database only.
+
+- The success body is `{"outcome": "unlikely" | "probable" | "unchanged", "unlikely": bool, "ultrasonicCV": number,
+  "ultrasonicCVThreshold": number}`. `unchanged` means the stored verdict was already the same.
+- Status codes: `409` when the enhanced database is not in use and for a locked detection, `429` while another
+  re-run is in progress, `404` when the detection does not exist, `500` for a database error, and `400` for an
+  invalid id or when the filter cannot run (filter disabled, not a bat model, or no usable clip).
+- `canRerunUnlikely` is `true` on a single detection the filter can run on.
 
 **Species change.** `PUT /detections/:id/species` with `{"scientificName": "..."}` sets the species of a
 detection as a reviewer's correction, on the enhanced (v2) database only. The detection takes the detecting
